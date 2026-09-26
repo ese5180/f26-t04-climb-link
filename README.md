@@ -1,17 +1,16 @@
 # ESE5180: IoT Venture
 
-**Team Number:**
+**Team Number: T04**
 
-**Team Name:**
+**Team Name: Deepsick**
 
-| Team Member Name | Email Address       |
-|------------------|---------------------|
-| [Name 1]         | [Email 1]           |
-| [Name 2]         | [Email 2]           |
-| [Name 3]         | [Email 3]           |
-| [Name 4]         | [Email 4]           |
+| Team Member Name | Email Address                |
+| ---------------- | ---------------------------- |
+| Silin Chen       | chen47@engineering.upenn.edu |
+| Yuyue Cao        | [Email 2]                    |
+| Robert Zhang     | [Email 3]                    |
 
-**GitHub Repository URL:**
+**GitHub Repository URL: [github.com/ese5180/ESE5180_IoT_venture_T04_Deepsick.git](https://github.com/ese5180/ESE5180_IoT_venture_T04_Deepsick.git)**
 
 ## Concept Development
 
