@@ -19,7 +19,7 @@
 Climblink is a hands-free climbing communication system designed to improve communication reliability between climbers and belayers during outdoor roped climbing. The system detects a small set of predefined climbing commands, such as Take, Slack, Stop, and Lower, converts them into digital messages, and wirelessly sends them to the partner.
 The receiver is notified through haptic feedback and LED indication, and can return an acknowledgement so the sender knows the command was received.
 At the current stage, we are evaluating three possible input methods: throat-vibration sensing, facial-motion sensing, and IMU-based head gestures. The final sensing method will be selected based on both user acceptance and engineering performance.
-![image]()
+![image](image/README/image.png)
 
 ### Target Market & Demographics
 
