@@ -89,131 +89,104 @@ This feedback supports our current direction of a low-cost, non-invasive washer 
 
 ![1790557232456](image/README/1790557232456.png)
 
-### Security Requirements Specification
+### Safety and Security Requirements Specification
 
 ## Overview
 
-The system shall fail safely when machine status cannot be determined and shall remain secure and physically stable in a hotel laundry-room environment.
+ClimbiLink is a supplemental communication aid for outdoor climbing. It shall improve communication between a climber and a belayer without replacing standard verbal commands, partner checks, established belay procedures, or user judgment.
 
 ## Requirements
 
-SEC-01 — Offline-device handling
-The cloud service shall classify a monitoring node as OFFLINE when it does not receive a valid status message or heartbeat within the configured timeout. An offline washing machine shall not be displayed as AVAILABLE.
+SEC-01 — Unknown-input handling
+Unrecognized or ambiguous inputs shall not be transmitted as climbing commands.
 
-SEC-02 — Unknown-state handling
-The monitoring node shall report UNKNOWN when required sensor data is missing, invalid, contradictory, or unstable. A machine in the UNKNOWN state shall not be displayed as AVAILABLE.
+SEC-02 — Communication confirmation
+The system shall distinguish between a command being sent, delivered, and acknowledged by the receiving user.
 
-SEC-03 — Water and moisture resistance
-All externally mounted electronic components shall be enclosed and positioned to resist water splashes, condensation, and moisture expected in a hotel laundry-room environment.
+SEC-03 — Connection-loss handling
+Both devices shall clearly notify the users when the wireless link is unavailable.
 
-SEC-04 — Installation stability
-All sensors, magnets, enclosures, load-cell assemblies, and cables shall remain securely attached during normal washing-machine operation and vibration. The installation shall not obstruct the washer door, interfere with the original locking mechanism, reduce the stability of the machine, or create a tripping hazard.
+SEC-04 — Wearable safety
+The device shall not permanently modify the helmet or straps and shall not obstruct vision, hearing, head movement, rope handling, or other climbing equipment.
+
+SEC-05 — Environmental protection
+The device and its mounting system shall tolerate sweat, dust, light rain, and normal outdoor climbing movement.
 
 ### Hardware Requirements Specification
 
-## 1. Overview
+## Overview
 
-The system shall be a non-invasive monitoring device for existing hotel washing machines. It shall determine the operating and availability status of a washing machine without modifying the machine’s internal electronics, drum, door lock, or mains-voltage wiring.
+ClimbiLink shall consist of paired wearable devices used by a climber and a belayer. Each device shall detect a hands-free input, classify it locally as a predefined command, transmit the digital command directly to the paired device, and provide haptic and visual feedback.
 
-## 2. Definitions
-
-* IMU: Inertial Measurement Unit used to measure washing-machine vibration.
-* Load cell: A force sensor used to measure changes in the total weight supported by the washing machine.
-* Hall-effect sensor: A magnetic sensor used with an external magnet to detect whether the washing-machine door is open or closed.
-* Non-invasive: Installed without opening or electrically modifying the washing machine.
-* Monitoring node: The sensing, processing, and wireless communication hardware installed on one washing machine.
-
-## 3. Hardware Requirements
+## Requirements
 
 HRS-01 — Processing platform
-The monitoring node shall use a microcontroller capable of running Zephyr RTOS and processing data from the selected sensors.
+Each device shall use a microcontroller capable of acquiring sensor data, performing local command classification, controlling user feedback, and managing wireless communication.
 
-HRS-02 — Wireless connectivity
-The monitoring node shall include Wi-Fi connectivity, either directly or through a dedicated wireless gateway, to transmit washing-machine status to a cloud service.
+HRS-02 — Direct wireless communication
+The devices shall support low-latency, direct device-to-device communication without requiring a phone, cellular service, cloud connection, or local network during use.
 
-HRS-03 — Operating-state sensor
-The monitoring node shall include a three-axis IMU mounted externally on the washing machine to measure vibration and determine whether the machine is operating.
+HRS-03A — Throat-vibration input
+The throat-sensing option shall use a contact microphone, piezoelectric sensor, or similar sensor to detect speech-related throat vibrations.
 
-HRS-04A — Weight-based availability sensor
-If the weight-based design is selected, the system shall include externally installed load cells capable of measuring changes in the total weight supported by the washing machine. The load-cell assembly shall have sufficient rated capacity to support the washing machine, water, laundry, and expected dynamic loading.
+HRS-03B — Facial-motion input
+The facial-motion option shall use a sensor capable of detecting deliberate jaw, bite, cheek, or lower-face movements.
 
-HRS-04B — Door-based availability sensor
-If the door-based design is selected, the system shall include an externally mounted Hall-effect sensor and magnet capable of detecting the open and closed positions of the washing-machine door.
+HRS-03C — Head-gesture input
+The head-gesture option shall use an IMU to detect intentional head movements.
 
-HRS-05 — Non-invasive installation
-All sensors, processing hardware, power connections, and communication hardware shall be installed outside the washing machine. The system shall not require access to the washer drum, internal wiring, internal door-lock mechanism, or mains-voltage conductors.
+HRS-04 — User feedback
+Each device shall include a vibration actuator and an LED indicator for command and system-status feedback.
 
-HRS-06 — Sensor fault detection
-The monitoring node shall provide sufficient sensor-health information for the firmware to detect loss of communication with the IMU and the selected availability sensor.
+HRS-05 — Power
+Each device shall operate from a rechargeable low-voltage battery.
+
+HRS-06 — Mounting
+All components shall attach securely and removably to the helmet or helmet strap without affecting helmet fit or normal climbing activity.
 
 ### Software Requirements Specification
 
 ## 1. Overview
 
-The firmware shall determine the washing machine’s state from external sensor data and transmit the resulting state over Wi-Fi to a cloud service. Users shall be able to remotely view the current state of each monitored washing machine.
+The ClimbiLink software shall acquire wearable sensor data, detect deliberate user input, classify a small set of predefined climbing commands, exchange digital command messages between paired devices, and provide haptic and LED feedback.
+
+Command recognition shall occur locally. The core communication function shall remain available without a phone, cloud service, cellular signal, or Internet connection.
 
 ## 2. Definitions
 
-The system shall support the following user-visible states:
+The system shall support the following states:
 
-* AVAILABLE: The machine is considered available for a new user.
-* OCCUPIED: Laundry is inferred to be inside the machine, but the machine is not currently operating. This state applies primarily to the weight-based implementation.
-* RUNNING: The machine is actively operating.
-* COMPLETED: The wash cycle has ended, but the system has not yet detected the event required to return the machine to AVAILABLE.
-* UNKNOWN: Sensor data is missing, invalid, contradictory, or unstable.
-* OFFLINE: The monitoring node is no longer communicating with the cloud service.
+* READY: The device is paired and waiting for input.
+* INPUT_DETECTED: A possible deliberate input is being evaluated.
+* RECOGNIZED: A supported command has been classified.
+* UNKNOWN: The input is ambiguous, unsupported, or below the confidence threshold.
+* TRANSMITTING: The device is sending a command to its paired partner.
+* DELIVERED: The receiving device has confirmed message receipt.
+* ACKNOWLEDGED: The receiving user has intentionally confirmed the command.
+* DISCONNECTED: A reliable paired link is unavailable.
 
 ## 3. Software Requirements
 
-SRS-01 — Running-state detection
-The firmware shall classify the washing machine as RUNNING when the IMU detects vibration matching the experimentally established washing-machine operating profile for at least 10 consecutive seconds.
+SRS-01 — Sensor acquisition
+The software shall collect input data from the selected throat-vibration, facial-motion, or head-gesture sensor.
 
-SRS-02 — Completion detection
-After the machine has entered the RUNNING state, the firmware shall classify it as COMPLETED when the measured vibration remains below the experimentally established operating threshold for at least 60 consecutive seconds.
+SRS-02 — Command recognition
+The software shall process the selected sensor data and recognize a limited set of predefined climbing commands.
 
-SRS-03A — Weight-based availability classification
-If the weight-based design is selected, the firmware shall classify the machine as AVAILABLE only when:
+SRS-03 — Command vocabulary
+The system shall support a configurable command set including at least TAKE, SLACK, and STOP. Additional commands such as LOWER and SAFE may be added following user validation.
 
-1. The machine is not operating;
-2. The measured weight has remained stable for at least 30 consecutive seconds; and
-3. The measured weight is within the experimentally established empty-machine tolerance.
+SRS-04 — Invalid-input rejection
+The software shall transmit a command only when the input is recognized with sufficient confidence. Unrecognized or ambiguous inputs shall be classified as UNKNOWN.
 
-If the machine has stopped operating but the stable measured weight remains above the empty-machine threshold, the firmware shall classify the machine as COMPLETED or OCCUPIED.
+SRS-05 — Digital command transmission
+Each recognized input shall be converted into a digital command and sent directly to the paired device without transmitting continuous audio.
 
-SRS-03B — Door-based availability classification
-If the door-based design is selected, the firmware shall classify the machine as AVAILABLE when:
+SRS-06 — Receiver feedback
+Each supported command shall produce a distinct, documented vibration pattern and LED pattern on the receiving device.
 
-1. The machine has previously entered the COMPLETED state; and
-2. The door sensor subsequently detects a valid transition from CLOSED to OPEN.
+SRS-07 — Delivery confirmation
+The receiving device shall confirm successful receipt of a command, and the sender shall indicate whether the command was delivered.
 
-The system shall not require the door to be closed again before reporting the machine as AVAILABLE.
-
-SRS-04 — Door-event validation
-The firmware shall recognize a door-opening event only when the Hall-effect sensor transitions from CLOSED to OPEN and remains in the OPEN state for at least 500 milliseconds.
-
-A door-opening event detected before the completion of a wash cycle shall not be interpreted as laundry removal.
-
-SRS-05 — Cloud reporting
-The system shall transmit the following information to the cloud service within 10 seconds of a confirmed state transition:
-
-* Machine identifier;
-* Current machine state;
-* State-change timestamp;
-* Sensor-health status;
-* Firmware version.
-
-SRS-06 — Remote status display
-The cloud application shall display the latest confirmed state of each washing machine to authorized users. The displayed state shall be updated within 10 seconds of receiving a valid status message from the monitoring node.
-
-SRS-07 — Offline detection
-The cloud application shall classify a monitoring node as OFFLINE if it does not receive a status message or heartbeat within the configured heartbeat timeout.
-
-An offline machine shall not be displayed as AVAILABLE.
-
-SRS-08 — Invalid-state handling
-The firmware shall classify the machine as UNKNOWN rather than AVAILABLE when:
-
-* Required sensor data is missing or invalid;
-* The sensor readings remain unstable beyond the configured timeout;
-* The IMU or selected availability sensor reports a fault; or
-* The observed sensor sequence does not correspond to a valid state transition.
+SRS-08 — User acknowledgement
+The receiving user shall be able to send an acknowledgement back to the sender.
