@@ -12,11 +12,11 @@ static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led1), gpios);
 static void received(enum ble_message_type type, const uint8_t *data, size_t len)
 {
     if (type == BLE_MESSAGE_TEXT) {
-        printk("ID：%s received data %.*s from=%s\n", CONFIG_DEMO_DEVICE_ID, (int)len, (const char *)data, CONFIG_DEMO_PARTNER_ID);
+        printk("ID:%s received data %.*s from=%s\n", CONFIG_DEMO_DEVICE_ID, (int)len, (const char *)data, CONFIG_DEMO_PARTNER_ID);
     } else {
         enum app_command command;
         if (!app_command_decode(data, len, &command)) {
-            printk("ID：%s received command %s input=%u from=%s\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), (unsigned int)command, CONFIG_DEMO_PARTNER_ID);
+            printk("ID:%s received command %s input=%u from=%s\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), (unsigned int)command, CONFIG_DEMO_PARTNER_ID);
             /* Future integration point: LED/haptic feedback for this command. */
         }
     }
@@ -36,15 +36,15 @@ static void input_line(const char *line)
         enum app_command command;
         app_command_from_input(input, &command);
         int err = app_send_input(input);
-        if (!err) { printk("ID：%s command %s sent input=%u\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), input); }
-        else { printk("ID：%s command %s send failed err=%d\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), err); }
+        if (!err) { printk("ID:%s command %s sent input=%u\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), input); }
+        else { printk("ID:%s command %s send failed err=%d\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), err); }
         return;
     }
     /* Escape numeric inputs and local commands to preserve generic text access. */
     const char *text = !strncmp(line, "/send ", 6) ? line + 6 : line;
     int err = ble_send_text(text);
-    if (!err) { printk("ID：%s data %s sent\n", CONFIG_DEMO_DEVICE_ID, text); }
-    else { printk("ID：%s data %s send failed err=%d\n", CONFIG_DEMO_DEVICE_ID, text, err); }
+    if (!err) { printk("ID:%s data %s sent\n", CONFIG_DEMO_DEVICE_ID, text); }
+    else { printk("ID:%s data %s send failed err=%d\n", CONFIG_DEMO_DEVICE_ID, text, err); }
 }
 int main(void)
 {
