@@ -16,70 +16,51 @@
 
 ### Product Function
 
-Our product is a **non-invasive** IoT monitoring system designed to **detect the real-time operating status of washers in shared laundry facilities**, including whether a machine is idle, running, or finished with laundry still waiting to be collected. The system wirelessly uploads washer status to an online platform so hotel guests can check availability remotely and avoid unnecessary trips to the laundry room. It also helps hotel operators improve laundry-room management and equipment utilization, while remaining applicable to other shared laundry environments such as apartments, dormitories, and laundromats.
-
-**NON-INVASIVE**: The device can be externally installed without modifying the washer, accessing its internal electronics, or relying on proprietary machine interfaces. This allows easier deployment across different washer brands while reducing installation complexity and maintenance risk.
+Climblink is a hands-free climbing communication system designed to improve communication reliability between climbers and belayers during outdoor roped climbing. The system detects a small set of predefined climbing commands, such as Take, Slack, Stop, and Lower, converts them into digital messages, and wirelessly sends them to the partner.
+The receiver is notified through haptic feedback and LED indication, and can return an acknowledgement so the sender knows the command was received.
+At the current stage, we are evaluating three possible input methods: throat-vibration sensing, facial-motion sensing, and IMU-based head gestures. The final sensing method will be selected based on both user acceptance and engineering performance.
+![image](image/README/image.png)
 
 ### Target Market & Demographics
 
 ### 1. Who will be using your product?
 
-The primary users are guests staying at hotels that provide shared self-service laundry facilities. Guests can remotely check the operating status of a washer and avoid unnecessary trips to the laundry room.
-
-Hotel staff and property managers are secondary users. They can monitor washer utilization and improve the management of shared laundry facilities.
+The primary users are outdoor roped climbers who regularly climb with a partner, especially those participating in lead, trad, single-pitch, and multi-pitch climbing.
+Climbers and belayers can use Climblink to exchange important commands when normal voice communication becomes unreliable because of wind, distance, terrain, or environmental noise.
 
 ### 2. Who will be purchasing your product?
 
-The primary customers are hotel owners, operators, and property-management companies that operate hotels with guest laundry facilities.
-
-The proposed business model is a one-time hardware purchase for each washer, with an optional software subscription. The optional software subscription provides hotel operators with cloud-based monitoring, washer utilization rates, peak usage periods, historical usage trends, average idle time after cycle completion, and multi-property fleet management.
+The primary customers are individual climbers or climbing partners who regularly participate in outdoor roped climbing.
+Secondary customers may include climbing instructors, guides, outdoor clubs, and training organizations.
+The expected business model is a one-time hardware purchase for a pair of devices.
 
 ### 3. Where in the world would you deploy your product?
 
-The initial target market is the United States, focusing on non-luxury hotels that provide shared self-service laundry facilities.
-
-Future expansion could include Canada, Europe, and Asia-Pacific, as well as other shared-laundry environments such as dormitories and apartment buildings.
+The initial target market is the United States, focusing on outdoor climbing communities where roped climbing is common.
+Future expansion could include Canada, Europe, and other regions with established outdoor climbing communities.
 
 ### 4. How large is the market you're targeting?
 
-The United States has more than 64,000 lodging properties and approximately 5.7 million guest rooms, according to the American Hotel & Lodging Association.
-
-Because no public dataset specifically tracks hotels with self-service guest laundry, we conservatively assume that approximately 30% of U.S. hotel properties fit our target profile. Assuming an average of 3 washers per property, this represents approximately:
-
-19,000 target hotels
-
-57,000 addressable washers
-
-At an estimated hardware price of $60 per washer, the initial hardware market opportunity is approximately $3.4 million, with additional recurring revenue potential from optional cloud software subscriptions.
+The initial target market is U.S. outdoor roped climbers who regularly climb with a belayer or climbing partner.
+Because public datasets do not clearly separate outdoor roped climbers from the overall climbing population, we plan to estimate the serviceable market using climbing participation data together with stakeholder interviews.
 
 ### 5. How much of that market do you expect to capture?
 
-We estimate an initial U.S. addressable hardware market of approximately $3–4 million.
-
-If we capture approximately 1–3% of this market during the first 3–5 years of commercialization, this corresponds to approximately $35,000–$100,000 in hardware revenue, or roughly 600–1,700 monitored washers.
+We have not yet finalized a market-capture estimate because we are still validating how many climbers experience communication problems frequently enough to purchase a dedicated solution.
+Stakeholder interviews will be used to estimate willingness to use, willingness to pay, and the percentage of climbers who consider this problem significant enough to justify purchasing the product.
 
 ### 6. What competitors are already in the space?
 
-CSC ServiceWorks / LaundryView – provides remote machine availability, cycle tracking, notifications, and laundry management.
+Rocky Talkie – provides rugged push-to-talk radios for outdoor activities, including climbing.
+Milo – provides hands-free wireless voice communication for outdoor activities.
+Oak – provides climbing-specific hands-free voice communication.
+Traditional shouting and rope signals are also common existing solutions.
 
-Speed Queen Insights – provides connected washer status, remaining cycle time, completion alerts, and operational analytics.
-
-WASH Connect – provides machine availability, mobile payment, cycle monitoring, and service management.
-
-Differentiator: Our product is designed as a low-cost, non-invasive, brand-agnostic, and easy-to-deploy monitoring device that can be externally installed on existing hotel washers without accessing the washer’s internal electronics or payment system. In addition to real-time washer status for guests, the system can provide optional cloud-based utilization analytics for hotel operators.
-
+Differentiator: Climblink does not continuously transmit full voice. Instead, it detects a small number of climbing commands locally and sends them as digital messages through a direct wireless link. The system is designed to be hands-free, screen-free, and to provide haptic/LED feedback with acknowledgement.
+The final input method will be selected after comparing throat-vibration sensing, facial-motion sensing, and head-gesture sensing through stakeholder feedback and first-stage MVP testing.
 ### Stakeholders
 
-**Our primary stakeholder is Ms. Li, a hotel operator who manages an approximately 80-room business and resort hotel with a shared self-service laundry room containing four washers.Based on her operating experience, several design considerations are especially important:
-
-1. Real-time availability is useful for guests. In shared laundry rooms, guests may arrive only to find that all washers are occupied or that a completed load has not yet been removed. Similar issues are frequently reported in hotel and shared-laundry environments, where finished clothes can continue blocking limited machines.
-2. The device should be easy to deploy across different washer brands. A non-invasive external sensor avoids modifying washer electronics or depending on proprietary machine interfaces, reducing installation complexity and making the system easier to maintain.
-3. The system should distinguish between idle, running, and finished-but-not-collected states. The last state is operationally important because a completed washer can still remain unavailable to the next guest.
-4. Reliability should take priority over unnecessary features. Incorrect status information would quickly reduce guest trust, so robust state detection is more important than adding many secondary functions.
-5. Usage analytics could provide value to hotel operators. Washer utilization, peak usage periods, historical trends, and pickup delays could help managers evaluate whether current laundry capacity is sufficient and improve operations. Commercial hotel-laundry platforms already use real-time machine utilization and historical data for operational decision-making.
-6. Low cost and simple maintenance are important for deployment at scale. Because multiple devices may be installed across one or more hotel properties, the system should be inexpensive and easy to replace without disrupting existing laundry operations.
-
-This feedback supports our current direction of a low-cost, non-invasive washer monitoring device that provides real-time status information for guests and optional cloud-based utilization analytics for hotel operators.**
+WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ### System-Level Diagrams
 
