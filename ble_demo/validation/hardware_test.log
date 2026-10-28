@@ -1,0 +1,46 @@
+[0] S[0] TATUS role=central link=READY pending=0
+[1] STATUS role=peripheral link=READY pending=0
+[0] S[1] R[0] END id=1 command=TAKE err=0
+[1] ECEIVED id=1 command=TAKE
+DELIVERY_REPLY id=1 err=0
+[0] D[0] ELIVERED id=1 latency_ms=91 (device receipt only)
+[0] S[1] R[0] END id=2 command=SLACK err=0
+[1] ECEIVED id=2 command=SLACK
+DELIVERY_REPLY id=2 err=0
+[0] D[0] ELIVERED id=2 latency_ms=81 (device receipt only)
+[0] S[1] R[0] END id=3 command=STOP err=0
+[1] ECEIVED id=3 command=STOP
+DELIVERY_REPLY id=3 err=0
+[0] D[0] ELIVERED id=3 latency_ms=62 (device receipt only)
+[0] R[1] SEND id=1 command=TAKE err=0
+[0] ECEIVED id=1 command=TAKE
+DELIVERY_REPLY id=1 err=0
+[1] DELIVERED id=1 latency_ms=81 (device receipt only)
+[0] R[1] SEND id=2 command=SLACK err=0
+[0] ECEIVED id=2 command=SLACK
+DELIVERY_REPLY id=2 err=0
+[1] D[1] ELIVERED id=2 latency_ms=72 (device receipt only)
+[0] R[1] SEND id=3 command=STOP err=0
+[0] ECEIVED id=3 command=STOP
+DELIVERY_REPLY id=3 err=0
+[1] D[1] ELIVERED id=3 latency_ms=82 (device receipt only)
+[0] U[0] NKNOWN input; use TAKE, SLACK, STOP, status, disconnect
+[1] L[0] DISCONNECTED reason=0x16
+[1] INK NOT_READY
+DISCONNECTED reason=0x13
+[0] R[1] RADIO ADVERTISING err=0
+[0] ADIO SCANNING err=0
+[1] C[0] CONNECTED
+[1] ONNECTED
+[0] DISCOVERY type=0 handle=16
+[0] D[0] ISCOVERY type=3 handle=17
+[0] DISCOVERY type=3 handle=19
+[0] D[1] L[0] ISCOVERY type=4 handle=21
+[1] INK READY
+[0] L[0] INK READY subscribe_err=0
+[0] S[1] R[0] END id=4 command=STOP err=0
+[1] ECEIVED id=4 command=STOP
+DELIVERY_REPLY id=4 err=0
+[0] DELIVERED id=4 latency_ms=71 (device receipt only)
+
+PASS: bidirectional commands, delivery receipts, invalid input, reconnect

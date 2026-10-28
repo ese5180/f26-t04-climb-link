@@ -1,0 +1,11 @@
+mainmenu "Deepsick BLE business demo"
+config DEMO_CENTRAL
+    bool "Build the central instead of the peripheral"
+    default n
+config DEMO_DEVICE_ID
+    string "Local device ID"
+    default "CLIMBER"
+config DEMO_PARTNER_ID
+    string "Expected partner ID"
+    default "BELAYER"
+source "Kconfig.zephyr"

@@ -1,0 +1,405 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Two-board transport prototype. No sensor recognition or human ACK is simulated.
+ * API patterns: Zephyr samples/bluetooth/central_hr and peripheral.
+ */
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/conn.h>
+#include <zephyr/bluetooth/gatt.h>
+#include <zephyr/bluetooth/hci.h>
+#include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/atomic.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include "ble_transport.h"
+#include "peer_identity.h"
+
+#define SERVICE_VAL BT_UUID_128_ENCODE(0xe5180001, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)
+#define RX_VAL BT_UUID_128_ENCODE(0xe5180002, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)
+#define TX_VAL BT_UUID_128_ENCODE(0xe5180003, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)
+static struct bt_uuid_128 service_uuid = BT_UUID_INIT_128(SERVICE_VAL);
+static struct bt_uuid_128 rx_uuid = BT_UUID_INIT_128(RX_VAL);
+static struct bt_uuid_128 tx_uuid = BT_UUID_INIT_128(TX_VAL);
+/* Async discovery must not retain BT_UUID_DECLARE compound literals on the stack. */
+static struct bt_uuid_16 ccc_uuid = BT_UUID_INIT_16(0x2902);
+static struct bt_conn *peer;
+static atomic_t ready;
+static atomic_t channel_ready;
+static bool peer_hello_seen, peer_ack_seen;
+static int64_t identity_started, identity_last_sent;
+#define FRAME_ID_HELLO 4
+#define FRAME_ID_CONFIRM 5
+static uint16_t rx_handle, service_end;
+static struct bt_gatt_discover_params discovery;
+static struct bt_gatt_subscribe_params subscription;
+#define LINE_MAX BLE_TEXT_MAX
+#define FRAME_MAX 20
+#define HEADER_SIZE 6
+#define CHUNK_SIZE (FRAME_MAX - HEADER_SIZE)
+#define FRAME_DATA 1
+#define FRAME_ACK 2
+struct packet { uint8_t data[FRAME_MAX]; uint16_t len; };
+static char incoming[LINE_MAX + 1];
+static enum ble_message_type incoming_type;
+static ble_receive_cb receive_callback;
+static size_t incoming_len;
+static uint32_t incoming_id;
+static uint8_t expected_chunk;
+K_MSGQ_DEFINE(inbox, sizeof(struct packet), 16, 4);
+static uint32_t next_id;
+static uint32_t pending_id;
+static int64_t pending_since;
+static bool pending;
+static atomic_t reset_session;
+
+static bool enqueue(const void *data, uint16_t len)
+{
+    if (!len || len > FRAME_MAX) { return false; }
+    struct packet p = { .len = len };
+    memcpy(p.data, data, len);
+    return k_msgq_put(&inbox, &p, K_NO_WAIT) == 0;
+}
+static ssize_t write_rx(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                        const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    ARG_UNUSED(conn); ARG_UNUSED(attr); ARG_UNUSED(flags);
+    if (offset) { return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET); }
+    if (!enqueue(buf, len)) { return BT_GATT_ERR(BT_ATT_ERR_INSUFFICIENT_RESOURCES); }
+    return len;
+}
+static void ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
+{
+    ARG_UNUSED(attr);
+    if (!IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
+        atomic_set(&channel_ready, value == BT_GATT_CCC_NOTIFY);
+        if (value != BT_GATT_CCC_NOTIFY) { atomic_clear(&ready); }
+        printk("CHANNEL %s\n", value == BT_GATT_CCC_NOTIFY ? "READY" : "NOT_READY");
+    }
+}
+BT_GATT_SERVICE_DEFINE(business_service,
+    BT_GATT_PRIMARY_SERVICE(&service_uuid),
+    BT_GATT_CHARACTERISTIC(&rx_uuid.uuid, BT_GATT_CHRC_WRITE_WITHOUT_RESP,
+                           BT_GATT_PERM_WRITE, NULL, write_rx, NULL),
+    BT_GATT_CHARACTERISTIC(&tx_uuid.uuid, BT_GATT_CHRC_NOTIFY,
+                           BT_GATT_PERM_NONE, NULL, NULL, NULL),
+    BT_GATT_CCC(ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE)
+);
+static int send_frame(const uint8_t *data, size_t len)
+{
+    if (!atomic_get(&channel_ready) || !peer) { return -ENOTCONN; }
+    if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
+        return bt_gatt_write_without_response(peer, rx_handle, data, len, false);
+    }
+    return bt_gatt_notify(peer, &business_service.attrs[4], data, len);
+}
+static uint8_t notified(struct bt_conn *conn, struct bt_gatt_subscribe_params *params,
+                        const void *data, uint16_t len)
+{
+    ARG_UNUSED(conn);
+    if (!data) {
+        params->value_handle = 0;
+        atomic_clear(&ready);
+        atomic_clear(&channel_ready);
+        return BT_GATT_ITER_STOP;
+    }
+    if (!enqueue(data, len)) { printk("RX queue full/invalid packet\n"); }
+    return BT_GATT_ITER_CONTINUE;
+}
+static void subscribed(struct bt_conn *conn, uint8_t err,
+                       struct bt_gatt_subscribe_params *params)
+{
+    ARG_UNUSED(conn); ARG_UNUSED(params);
+    atomic_set(&channel_ready, err == 0);
+    if (err) { atomic_clear(&ready); }
+    printk("CHANNEL %s subscribe_err=%u\n", err ? "NOT_READY" : "READY", err);
+}
+static uint8_t discovered(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                          struct bt_gatt_discover_params *params)
+{
+    int err;
+    if (!attr) { printk("DISCOVERY missing type=%u range=%u-%u\n", params->type, params->start_handle, params->end_handle); return BT_GATT_ITER_STOP; }
+    printk("DISCOVERY type=%u handle=%u\n", params->type, attr->handle);
+    if (params->type == BT_GATT_DISCOVER_PRIMARY) {
+        const struct bt_gatt_service_val *svc = attr->user_data;
+        service_end = svc->end_handle;
+        params->start_handle = attr->handle + 1;
+        params->end_handle = service_end;
+        params->uuid = &rx_uuid.uuid;
+        params->type = BT_GATT_DISCOVER_CHARACTERISTIC;
+    } else if (params->type == BT_GATT_DISCOVER_CHARACTERISTIC) {
+        const struct bt_gatt_chrc *ch = attr->user_data;
+        if (!bt_uuid_cmp(ch->uuid, &rx_uuid.uuid)) {
+            rx_handle = ch->value_handle;
+            params->start_handle = ch->value_handle + 1;
+            params->uuid = &tx_uuid.uuid;
+            err = bt_gatt_discover(conn, params);
+            if (err) { printk("DISCOVERY TX error=%d\n", err); }
+            return BT_GATT_ITER_STOP;
+        }
+        subscription.value_handle = ch->value_handle;
+        params->start_handle = ch->value_handle + 1;
+        params->uuid = &ccc_uuid.uuid;
+        params->type = BT_GATT_DISCOVER_DESCRIPTOR;
+    } else {
+        if (!rx_handle) { printk("DISCOVERY missing RX\n"); return BT_GATT_ITER_STOP; }
+        subscription.ccc_handle = attr->handle;
+        subscription.value = BT_GATT_CCC_NOTIFY;
+        subscription.notify = notified;
+        subscription.subscribe = subscribed;
+        atomic_set_bit(subscription.flags, BT_GATT_SUBSCRIBE_FLAG_VOLATILE);
+        err = bt_gatt_subscribe(conn, &subscription);
+        if (err) { printk("SUBSCRIBE error=%d\n", err); }
+        return BT_GATT_ITER_STOP;
+    }
+    err = bt_gatt_discover(conn, params);
+    if (err) { printk("DISCOVERY error=%d\n", err); }
+    return BT_GATT_ITER_STOP;
+}
+static void start_radio(struct k_work *work);
+K_WORK_DELAYABLE_DEFINE(radio_work, start_radio);
+static bool match_ad(struct bt_data *data, void *user)
+{
+    bool *match = user;
+    if (data->type == BT_DATA_UUID128_ALL || data->type == BT_DATA_UUID128_SOME) {
+        for (size_t i = 0; i + 16 <= data->data_len; i += 16) {
+            if (!memcmp(data->data + i, service_uuid.val, 16)) { *match = true; return false; }
+        }
+    }
+    return true;
+}
+static void found(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct net_buf_simple *ad)
+{
+    ARG_UNUSED(rssi);
+    if (peer || (type != BT_GAP_ADV_TYPE_ADV_IND && type != BT_GAP_ADV_TYPE_ADV_DIRECT_IND)) { return; }
+    bool match = false;
+    bt_data_parse(ad, match_ad, &match);
+    if (!match) { return; }
+    int err = bt_le_scan_stop();
+    if (!err) { err = bt_conn_le_create(addr, BT_CONN_LE_CREATE_CONN, BT_LE_CONN_PARAM_DEFAULT, &peer); }
+    if (err) { printk("CONNECT error=%d\n", err); k_work_reschedule(&radio_work, K_SECONDS(1)); }
+}
+static const struct bt_data advertising[] = {
+    BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
+    BT_DATA_BYTES(BT_DATA_UUID128_ALL, SERVICE_VAL),
+};
+static const struct bt_data scan_response[] = {
+    BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME)-1),
+};
+static void start_radio(struct k_work *work)
+{
+    ARG_UNUSED(work);
+    int err;
+    if (peer) { return; }
+    if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
+        err = bt_le_scan_start(BT_LE_SCAN_ACTIVE, found);
+    } else {
+        err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, advertising, ARRAY_SIZE(advertising),
+                              scan_response, ARRAY_SIZE(scan_response));
+    }
+    printk("RADIO %s err=%d\n", IS_ENABLED(CONFIG_DEMO_CENTRAL) ? "SCANNING" : "ADVERTISING", err);
+    if (err && err != -EALREADY) { k_work_reschedule(&radio_work, K_SECONDS(1)); }
+}
+static void connected(struct bt_conn *conn, uint8_t err)
+{
+    if (err) {
+        if (peer) { bt_conn_unref(peer); peer = NULL; }
+        printk("CONNECT failed=%u\n", err);
+        k_work_reschedule(&radio_work, K_SECONDS(1));
+        return;
+    }
+    if (!peer) { peer = bt_conn_ref(conn); }
+    atomic_set(&reset_session, 1);
+    printk("CONNECTED\n");
+    if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
+        memset(&discovery, 0, sizeof(discovery));
+        memset(&subscription, 0, sizeof(subscription));
+        rx_handle = 0;
+        discovery.uuid = &service_uuid.uuid;
+        discovery.func = discovered;
+        discovery.start_handle = BT_ATT_FIRST_ATTRIBUTE_HANDLE;
+        discovery.end_handle = BT_ATT_LAST_ATTRIBUTE_HANDLE;
+        discovery.type = BT_GATT_DISCOVER_PRIMARY;
+        int rc = bt_gatt_discover(conn, &discovery);
+        if (rc) { printk("DISCOVERY start error=%d\n", rc); }
+    }
+}
+static void disconnected(struct bt_conn *conn, uint8_t reason)
+{
+    ARG_UNUSED(conn);
+    atomic_clear(&ready);
+    atomic_clear(&channel_ready);
+    atomic_set(&reset_session, 1);
+    printk("DISCONNECTED reason=0x%02x\n", reason);
+    if (peer) { bt_conn_unref(peer); peer = NULL; }
+    k_work_reschedule(&radio_work, K_SECONDS(1));
+}
+BT_CONN_CB_DEFINE(connection_callbacks) = { .connected = connected, .disconnected = disconnected };
+
+static int send_identity(uint8_t type)
+{
+    uint8_t frame[1 + PEER_ID_PAYLOAD_SIZE] = { type };
+    int err = peer_identity_encode(frame + 1, CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID);
+    return err ? err : send_frame(frame, sizeof(frame));
+}
+static void reject_identity(void)
+{
+    printk("pair device rejected: expected %s\n", CONFIG_DEMO_PARTNER_ID);
+    atomic_clear(&ready);
+    atomic_clear(&channel_ready);
+    ble_transport_disconnect();
+}
+static void process_identity(const struct packet *packet)
+{
+    if (!peer_identity_matches(packet->data + 1, packet->len - 1,
+                               CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID)) {
+        reject_identity(); return;
+    }
+    if (packet->data[0] == FRAME_ID_HELLO) {
+        peer_hello_seen = true;
+        send_identity(FRAME_ID_CONFIRM);
+    } else { peer_ack_seen = true; }
+    if (peer_hello_seen && peer_ack_seen && atomic_cas(&ready, 0, 1)) {
+        printk("pair device confirmed\n");
+        printk("LINK READY self=%s partner=%s\n", CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID);
+    }
+}
+static void process_packet(const struct packet *packet)
+{
+    const uint8_t *data = packet->data;
+    size_t len = packet->len;
+    if (data[0] == FRAME_ID_HELLO || data[0] == FRAME_ID_CONFIRM) {
+        process_identity(packet); return;
+    }
+    if (!atomic_get(&ready)) { printk("REJECTED: partner ID not confirmed\n"); return; }
+    if (len == 5 && data[0] == FRAME_ACK) {
+        uint32_t id = sys_get_le32(data + 1);
+        if (pending && pending_id == id) { pending = false; }
+        return;
+    }
+    if (len < HEADER_SIZE || (data[0] != BLE_MESSAGE_TEXT && data[0] != BLE_MESSAGE_COMMAND)) {
+        printk("REJECTED invalid frame\n"); return;
+    }
+    uint32_t id = sys_get_le32(data + 1);
+    uint8_t index = data[5] & 0x7f;
+    bool final = (data[5] & 0x80) != 0;
+    if (index == 0) {
+        incoming_len = 0;
+        incoming_id = id;
+        incoming_type = data[0];
+        expected_chunk = 0;
+    }
+    size_t chunk_len = len - HEADER_SIZE;
+    if (incoming_id != id || incoming_type != data[0] || index != expected_chunk ||
+        incoming_len + chunk_len > LINE_MAX) {
+        incoming_len = 0; expected_chunk = 0xff;
+        printk("REJECTED incomplete/oversized text\n"); return;
+    }
+    memcpy(incoming + incoming_len, data + HEADER_SIZE, chunk_len);
+    incoming_len += chunk_len;
+    expected_chunk++;
+    if (!final) { return; }
+    if ((incoming_type == BLE_MESSAGE_COMMAND &&
+         (incoming_len != 1 || (uint8_t)incoming[0] < 1 || (uint8_t)incoming[0] > 5)) ||
+        (incoming_type == BLE_MESSAGE_TEXT && memchr(incoming, 0, incoming_len))) {
+        incoming_len = 0; expected_chunk = 0xff;
+        printk("REJECTED invalid message\n"); return;
+    }
+    incoming[incoming_len] = 0;
+    if (receive_callback) { receive_callback(incoming_type, (const uint8_t *)incoming, incoming_len); }
+    uint8_t reply[5] = { FRAME_ACK };
+    sys_put_le32(id, reply + 1);
+    int err = send_frame(reply, sizeof(reply));
+    if (err) { printk("DELIVERY_REPLY failed id=%u err=%d\n", id, err); }
+    incoming_len = 0;
+    expected_chunk = 0xff;
+}
+int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t len)
+{
+    if (!data || !len || len > BLE_TEXT_MAX ||
+        (type != BLE_MESSAGE_TEXT && type != BLE_MESSAGE_COMMAND)) { return -EINVAL; }
+    if (type == BLE_MESSAGE_TEXT && memchr(data, 0, len)) { return -EINVAL; }
+    if (type == BLE_MESSAGE_COMMAND && (len != 1 || data[0] < 1 || data[0] > 5)) { return -EINVAL; }
+    if (!atomic_get(&ready)) { return -ENOTCONN; }
+    if (pending) { return -EBUSY; }
+    uint32_t id = ++next_id;
+    pending_id = id;
+    pending_since = k_uptime_get();
+    pending = true;
+    int err = 0;
+    for (size_t offset = 0, index = 0; offset < len; index++) {
+        uint8_t frame[FRAME_MAX] = {0};
+        frame[0] = type;
+        size_t chunk = MIN(len - offset, CHUNK_SIZE);
+        sys_put_le32(id, frame + 1);
+        frame[5] = index | (offset + chunk == len ? 0x80 : 0);
+        memcpy(frame + HEADER_SIZE, data + offset, chunk);
+        for (int retry = 0; retry < 100; retry++) {
+            err = send_frame(frame, HEADER_SIZE + chunk);
+            if (err != -ENOMEM && err != -ENOBUFS && err != -EAGAIN) { break; }
+            k_sleep(K_MSEC(10));
+        }
+        if (err) { break; }
+        offset += chunk;
+    }
+    if (err) { pending = false; }
+    return err;
+}
+int ble_send_text(const char *text)
+{
+    if (!text) { return -EINVAL; }
+    size_t len = strnlen(text, BLE_TEXT_MAX + 1);
+    return ble_transport_send(BLE_MESSAGE_TEXT, (const uint8_t *)text, len);
+}
+bool ble_transport_ready(void) { return atomic_get(&ready) != 0; }
+bool ble_transport_pending(void) { return pending; }
+void ble_transport_disconnect(void)
+{
+    if (peer) { bt_conn_disconnect(peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN); }
+}
+int ble_transport_init(ble_receive_cb callback)
+{
+    uint8_t identity[PEER_ID_PAYLOAD_SIZE];
+    if (peer_identity_encode(identity, CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID) ||
+        !strcmp(CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID)) { return -EINVAL; }
+    printk("current device id: %s\n", CONFIG_DEMO_DEVICE_ID);
+    printk("expected partner id: %s\n", CONFIG_DEMO_PARTNER_ID);
+    receive_callback = callback;
+    int err = bt_enable(NULL);
+    if (err) { return err; }
+    k_work_reschedule(&radio_work, K_NO_WAIT);
+    return 0;
+}
+void ble_transport_poll(void)
+{
+    if (atomic_cas(&reset_session, 1, 0)) {
+        if (pending) { printk("DELIVERY_UNKNOWN connection changed id=%u\n", pending_id); }
+        pending = false;
+        peer_hello_seen = false;
+        peer_ack_seen = false;
+        identity_started = 0;
+        identity_last_sent = 0;
+        incoming_len = 0;
+        expected_chunk = 0xff;
+        k_msgq_purge(&inbox);
+    }
+    struct packet p;
+    while (!k_msgq_get(&inbox, &p, K_NO_WAIT)) { process_packet(&p); }
+    if (atomic_get(&channel_ready) && !atomic_get(&ready)) {
+        int64_t now = k_uptime_get();
+        if (!identity_started) { identity_started = now; }
+        if (now - identity_started > 5000) {
+            printk("pair device rejected: ID confirmation timeout\n");
+            atomic_clear(&channel_ready);
+            ble_transport_disconnect();
+        } else if (!identity_last_sent || now - identity_last_sent >= 500) {
+            send_identity(FRAME_ID_HELLO);
+            identity_last_sent = now;
+        }
+    }
+    if (pending && k_uptime_get() - pending_since > 3000) {
+        printk("DELIVERY_UNKNOWN timeout id=%u (do not assume not received)\n", pending_id);
+        pending = false;
+    }
+}

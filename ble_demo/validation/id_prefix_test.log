@@ -1,0 +1,156 @@
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] I[0] D：CLIMBER data 1234 sent
+[1] D：BELAYER received data 1234 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data hello world! sent
+[1] D：BELAYER received data hello world! from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data status sent
+[1] D：BELAYER received data status from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data disconnect sent
+[1] D：BELAYER received data disconnect from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data C,1,STOP sent
+[1] D：BELAYER received data C,1,STOP from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data 中文测试 sent
+[1] D：BELAYER received data 中文测试 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data xxxxxxxxxxxxxx sent
+[1] D：BELAYER received data xxxxxxxxxxxxxx from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data yyyyyyyyyyyyyyy sent
+[1] D：BELAYER received data yyyyyyyyyyyyyyy from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ sent
+[1] D：BELAYER received data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ[1] ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] ID：BELAYER data 1234 sent
+[0] D：CLIMBER received data 1234 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data hello world! sent
+[0] D：CLIMBER received data hello world! from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data status sent
+[0] D：CLIMBER received data status from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data disconnect sent
+[0] D：CLIMBER received data disconnect from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data C,1,STOP sent
+[0] D：CLIMBER received data C,1,STOP from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data 中文测试 sent
+[0] D：CLIMBER received data 中文测试 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data xxxxxxxxxxxxxx sent
+[0] D：CLIMBER received data xxxxxxxxxxxxxx from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data yyyyyyyyyyyyyyy sent
+[0] D：CLIMBER received data yyyyyyyyyyyyyyy from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ sent
+[0] D：CLIMBER received data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ[0] ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] I[0] D：CLIMBER command TAKE sent input=1
+[1] D：BELAYER received command TAKE input=1 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER command SLACK sent input=2
+[1] D：BELAYER received command SLACK input=2 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER command STOP sent input=3
+[1] D：BELAYER received command STOP input=3 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER command LOWER sent input=4
+[1] D：BELAYER received command LOWER input=4 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER command SAFE sent input=5
+[1] D：BELAYER received command SAFE input=5 from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data 1 sent
+[1] D：BELAYER received data 1 from=CLIMBER
+[0] I[1] I[0] D：CLIMBER data TAKE sent
+[1] D：BELAYER received data TAKE from=CLIMBER
+[0] I[1] I[0] D：CLIMBER data 6 sent
+[1] D：BELAYER received data 6 from=CLIMBER
+[0] I[1] I[0] D：CLIMBER data /status sent
+[1] D：BELAYER received data /status from=CLIMBER
+[0] I[1] ID：BELAYER command TAKE sent input=1
+[0] D：CLIMBER received command TAKE input=1 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER command SLACK sent input=2
+[0] D：CLIMBER received command SLACK input=2 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER command STOP sent input=3
+[0] D：CLIMBER received command STOP input=3 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER command LOWER sent input=4
+[0] D：CLIMBER received command LOWER input=4 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER command SAFE sent input=5
+[0] D：CLIMBER received command SAFE input=5 from=BELAYER
+[1] current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+[0] I[1] ID：BELAYER data 1 sent
+[0] D：CLIMBER received data 1 from=BELAYER
+[0] I[1] ID：BELAYER data TAKE sent
+[0] D：CLIMBER received data TAKE from=BELAYER
+[1] ID：BELAYER data 6 sent
+[0] I[0] D：CLIMBER received data 6 from=BELAYER
+[1] ID：BELAYER data /status sent
+[0] ID：CLIMBER received data /status from=BELAYER
+[0] I[0] NPUT rejected: maximum 160 data bytes per line
+[1] C[0] DISCONNECTED reason=0x16
+[1] HANNEL NOT_READY
+DISCONNECTED reason=0x13
+[0] R[1] RADIO ADVERTISING err=0
+[0] ADIO SCANNING err=0
+[1] C[0] CONNECTED
+[1] ONNECTED
+[0] DISCOVERY type=0 handle=16
+[0] D[0] ISCOVERY type=3 handle=17
+[0] DISCOVERY type=3 handle=19
+[0] D[1] C[0] ISCOVERY type=4 handle=21
+[1] HANNEL READY
+[0] C[1] p[0] HANNEL READY subscribe_err=0
+[1] air device confirmed
+LINK READY self=BELAYER partner=CLIMBER
+[0] pair device confirmed
+LINK READY self=CLIMBER partner=BELAYER
+[0] I[1] I[0] D：CLIMBER data STOP sent
+[1] D：BELAYER received data STOP from=CLIMBER
+[0] c[0] urrent device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+
+PASS: generic text, five typed commands both directions, raw escape, UTF-8, fragmentation, receipts, limits, reconnect

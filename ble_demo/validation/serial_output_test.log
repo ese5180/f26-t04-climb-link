@@ -1,0 +1,39 @@
+[0] S[0] TATUS role=central link=READY pending=0
+[1] STATUS role=peripheral link=READY pending=0
+[0] d[1] r[0] ata TAKE sent
+[1] eceived data TAKE
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata SLACK sent
+[1] eceived data SLACK
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata STOP sent
+[1] eceived data STOP
+[0] S[0] TATUS role=central link=READY pending=0
+[0] r[1] data TAKE sent
+[0] eceived data TAKE
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data SLACK sent
+[0] eceived data SLACK
+[1] STATUS role=peripheral link=READY pending=0
+[1] data STOP sent
+[0] r[0] eceived data STOP
+[1] STATUS role=peripheral link=READY pending=0
+[0] U[0] NKNOWN input; use TAKE, SLACK, STOP, status, disconnect
+[0] D[1] LINK NOT_READY
+DISCONNECTED reason=0x13
+[0] ISCONNECTED reason=0x16
+[1] R[0] RADIO SCANNING err=0
+[1] ADIO ADVERTISING err=0
+[0] C[1] CONNECTED
+[0] ONNECTED
+[0] D[0] ISCOVERY type=0 handle=16
+[0] DISCOVERY type=3 handle=17
+[0] D[0] ISCOVERY type=3 handle=19
+[0] DISCOVERY type=4 handle=21
+[1] L[0] L[1] INK READY
+[0] INK READY subscribe_err=0
+[0] d[1] r[0] ata STOP sent
+[1] eceived data STOP
+[0] S[0] TATUS role=central link=READY pending=0
+
+PASS: bidirectional commands, delivery receipts, invalid input, reconnect

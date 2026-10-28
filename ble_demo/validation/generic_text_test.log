@@ -1,0 +1,75 @@
+[0] S[0] TATUS role=central link=READY pending=0
+[1] STATUS role=peripheral link=READY pending=0
+[0] d[1] r[0] ata 1234 sent
+[1] eceived data 1234
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata hello world! sent
+[1] eceived data hello world!
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata status sent
+[1] eceived data status
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata disconnect sent
+[1] eceived data disconnect
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata C,1,STOP sent
+[1] eceived data C,1,STOP
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata 中文测试 sent
+[1] eceived data 中文测试
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata xxxxxxxxxxxxxx sent
+[1] eceived data xxxxxxxxxxxxxx
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata yyyyyyyyyyyyyyy sent
+[1] eceived data yyyyyyyyyyyyyyy
+[0] S[0] TATUS role=central link=READY pending=0
+[0] d[1] r[0] ata ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ sent
+[1] eceived data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ[1] ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ
+[0] S[0] TATUS role=central link=READY pending=0
+[0] r[1] data 1234 sent
+[0] eceived data 1234
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data hello world! sent
+[0] eceived data hello world!
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data status sent
+[0] eceived data status
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data disconnect sent
+[0] eceived data disconnect
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data C,1,STOP sent
+[0] eceived data C,1,STOP
+[1] STATUS role=peripheral link=READY pending=0
+[1] data 中文测试 sent
+[0] received data 中文测试
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data xxxxxxxxxxxxxx sent
+[0] eceived data xxxxxxxxxxxxxx
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data yyyyyyyyyyyyyyy sent
+[0] eceived data yyyyyyyyyyyyyyy
+[1] STATUS role=peripheral link=READY pending=0
+[0] r[1] data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ sent
+[0] eceived data ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ
+[1] STATUS role=peripheral link=READY pending=0
+[0] I[0] NPUT rejected: maximum 160 bytes per line
+[1] L[0] DISCONNECTED reason=0x16
+[1] INK NOT_READY
+DISCONNECTED reason=0x13
+[0] R[1] RADIO ADVERTISING err=0
+[0] ADIO SCANNING err=0
+[1] C[0] CONNECTED
+[1] ONNECTED
+[0] DISCOVERY type=0 handle=16
+[0] DISCOVERY type=3 handle=17
+[0] D[0] ISCOVERY type=3 handle=19
+[0] DISCOVERY type=4 handle=21
+[1] L[0] L[1] INK READY
+[0] INK READY subscribe_err=0
+[0] d[1] r[0] ata STOP sent
+[1] eceived data STOP
+[0] S[0] TATUS role=central link=READY pending=0
+
+PASS: bidirectional generic text, UTF-8, fragmentation, delivery receipts, length limit, reconnect
