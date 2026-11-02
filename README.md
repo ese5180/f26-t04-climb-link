@@ -10,7 +10,7 @@
 | Yuyue Cao        | yuyuecao@engineering.upenn     |
 | Robert Zhang     | mianjunz@engineering.upenn.edu |
 
-**GitHub Repository URL: [github.com/ese5180/ESE5180_IoT_venture_T04_Deepsick.git](https://github.com/ese5180/ESE5180_IoT_venture_T04_Deepsick.git)**
+**GitHub Repository URL: [ese5180/f26-t04-climb-link](https://github.com/ese5180/f26-t04-climb-link)**
 
 ## Concept Development
 
@@ -171,3 +171,56 @@ The receiving device shall confirm successful receipt of a command, and the send
 
 SRS-08 — User acknowledgement
 The receiving user shall be able to send an acknowledgement back to the sender.
+
+
+## 3.5 Wireless Demo & Secure Firmware Updates
+
+Two XIAO nRF52840 Sense boards run the same Zephyr project with CLIMBER (central) and BELAYER (peripheral) roles. BLE communication supports five climbing commands, text, device receipts, and reconnection. BELAYER currently runs confirmed firmware **1.0.3** with signed BLE FOTA; CLIMBER FOTA remains planned for the final submission.
+
+### 3.5.1 Bootloading process and firmware security
+
+**Bootloading procedure.** MCUboot checks for a pending update and verifies its integrity and signature. A valid candidate is swapped from external Flash into the internal application slot and started; otherwise, MCUboot boots the valid existing application. A trial image is retained after confirmation, or reverted on the next reset if left unconfirmed.
+
+![Signed BLE firmware update: download and boot validation](image/README/bootloading-process.png)
+
+[View the detailed bootloading flow](image/README/bootloading-process-detailed.png)
+
+*Flow shown: Test Only with manual confirmation. Test & Confirm lets the phone app confirm automatically after reconnecting. A valid existing image is assumed on the fallback paths.*
+
+**How large is the bootloader?**
+
+MCUboot uses **39,120 bytes of Flash** and **19,328 bytes of RAM**, with a **64 KiB** reserved partition.
+
+**How large is the application?**
+
+Firmware **1.0.3** uses **248,760 bytes of Flash** and **62,788 bytes of RAM**, with a **512 KiB** application slot. These are linker usage figures.
+
+**Does the bootloader or application download the firmware?**
+
+The **Zephyr application** receives the firmware from the phone through MCUmgr over BLE and writes it to the external update slot. MCUboot does not handle the Bluetooth transfer; it verifies and switches images after reset. This separates wireless downloading from boot-time validation.
+
+**Which wireless protocol is used, and why?**
+
+**BLE using MCUmgr SMP.** It reuses the XIAO radio and our existing BLE application, so no additional radio, Wi-Fi network, or gateway is needed. Zephyr MCUmgr and the phone update app provide the transfer mechanism, simplifying implementation. BLE suits our nearby, phone-assisted updates, and successful transfers and reconnection have been demonstrated in our setup.
+
+**Where are downloaded images stored?**
+
+In the onboard **external QSPI Flash (`p25q16h`)**, at secondary-slot offset **`0x0`**, with **512 KiB** capacity. The running application is stored in internal Flash.
+
+**How are update failures handled?**
+
+- **Invalid signatures:** MCUboot rejects images that fail verification against the team's public key.
+- **Corrupted downloads:** integrity/signature checks reject modified images.
+- **Interrupted downloads:** the incomplete candidate stays in the external update slot, leaving the running application intact.
+- **Faulty code with a valid signature:** run it in **Test Only** mode and check functionality before confirming. Without confirmation, the next reset restores the previous version.
+
+**Required FOTA implementation:**
+
+| Requirement | Status |
+|---|---|
+| MCUboot support in Zephyr | Implemented |
+| External Flash image storage | Implemented — 512 KiB QSPI update slot |
+| Uniquely generated signing keys | Implemented — team ECDSA-P256 key pair |
+| Wireless FOTA | Implemented — BLE MCUmgr |
+
+**Validation:** BLE upgrade, unconfirmed rollback, confirmation/retention, and post-update wireless operation were demonstrated. In the wrong-key phone test, the device remained on 1.0.3; the exact rejection stage was not captured. Corrupt-image rejection was checked offline; interrupted downloads were not separately tested on hardware. See the [FOTA validation summary](ble_demo/validation/FOTA.md).

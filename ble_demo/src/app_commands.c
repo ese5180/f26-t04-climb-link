@@ -4,6 +4,7 @@
 #include "ble_transport.h"
 const char *app_command_name(enum app_command command)
 {
+    /* Wire values are the enum numbers 1-5, not these printable names. */
     switch (command) {
     case APP_COMMAND_TAKE: return "TAKE";
     case APP_COMMAND_SLACK: return "SLACK";
@@ -26,6 +27,7 @@ int app_command_decode(const uint8_t *data, size_t len, enum app_command *comman
 }
 int app_send_command(enum app_command command)
 {
+    /* Keep command validation here; transport owns framing and delivery. */
     if (!app_command_name(command)) { return -EINVAL; }
     uint8_t value = command;
     return ble_transport_send(BLE_MESSAGE_COMMAND, &value, sizeof(value));

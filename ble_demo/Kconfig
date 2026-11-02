@@ -8,4 +8,7 @@ config DEMO_DEVICE_ID
 config DEMO_PARTNER_ID
     string "Expected partner ID"
     default "BELAYER"
+config CLIMBLINK_FOTA
+    bool "MCUboot and BLE update diagnostics"
+    default n
 source "Kconfig.zephyr"

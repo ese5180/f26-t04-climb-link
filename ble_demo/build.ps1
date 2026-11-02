@@ -1,0 +1,82 @@
+param(
+    [Parameter(Mandatory=$true)][ValidateSet('central','peripheral')][string]$Role,
+    [string]$SdkDir = 'C:\ncs\v3.4.0',
+    [string]$ToolchainDir = $env:NCS_TOOLCHAIN_DIR,
+    [switch]$Fota,
+    # Compatibility flag: all FOTA builds now use the proven USB boot layout.
+    [switch]$UsbInstall,
+    [string]$SigningKey,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$ImageVersion = '1.0.0'
+)
+$ErrorActionPreference = 'Stop'
+if ($UsbInstall -and !$Fota) { throw '-UsbInstall requires -Fota.' }
+# Use an explicit Nordic bundle or an already activated NCS terminal.
+# Never select an arbitrary bundle just because it happens to be installed.
+$saved = @{}
+try {
+    if ($ToolchainDir) {
+        $bundle = Get-Content (Join-Path $ToolchainDir 'environment.json') -Raw | ConvertFrom-Json
+        foreach ($item in $bundle.env_vars) {
+            $saved[$item.key] = [Environment]::GetEnvironmentVariable($item.key, 'Process')
+            if ($item.type -eq 'relative_paths') {
+                $value = ($item.values | ForEach-Object { Join-Path $ToolchainDir $_ }) -join ';'
+                if ($item.existing_value_treatment -eq 'prepend_to') { $value += ';' + $saved[$item.key] }
+            } elseif ($item.type -eq 'string') { $value = $item.value }
+            else { throw "Unsupported bundle environment entry: $($item.type)" }
+            [Environment]::SetEnvironmentVariable($item.key, $value, 'Process')
+        }
+    }
+    $version = Get-Content (Join-Path $SdkDir 'nrf\VERSION') -Raw
+    if ($version -notmatch '(?m)^VERSION_MAJOR\s*=\s*3\s*$' -or $version -notmatch '(?m)^VERSION_MINOR\s*=\s*4\s*$' -or $version -notmatch '(?m)^PATCHLEVEL\s*=\s*0\s*$') {
+        throw 'Team baseline is NCS 3.4.0. Use the matching SDK or deliberately update the team baseline.'
+    }
+    $saved['ZEPHYR_BASE'] = $env:ZEPHYR_BASE
+    $env:ZEPHYR_BASE = Join-Path $SdkDir 'zephyr'
+    $python = (Get-Command python -ErrorAction Stop).Source
+    & $python -m west --version
+    if ($LASTEXITCODE) { throw 'Activate the NCS terminal or pass -ToolchainDir with its Nordic bundle.' }
+    $buildDir = "$PSScriptRoot/build_$Role"
+    $cmakeArgs = @("-DEXTRA_CONF_FILE=$Role.conf")
+    if ($Fota) {
+        if ($Role -ne 'peripheral') { throw 'Initial FOTA integration supports peripheral only.' }
+        if (!$SigningKey -or !(Test-Path -LiteralPath $SigningKey)) {
+            throw 'FOTA requires an existing team ECDSA-P256 signing key outside the repository.'
+        }
+        $keyPath = (Resolve-Path -LiteralPath $SigningKey).Path.Replace('\','/')
+        $repoPath = (Split-Path $PSScriptRoot -Parent).Replace('\','/') + '/'
+        if ($keyPath.StartsWith($repoPath, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Keep private signing keys outside the repository.'
+        }
+        # One FOTA layout only; keep existing artifact paths and short Windows paths.
+        $buildDir = "$PSScriptRoot/build_usb_$ImageVersion"
+        $fotaDir = "$PSScriptRoot/fota".Replace('\','/')
+        # Kconfig strings need literal quotes. Files avoid Windows native
+        # argument parsing stripping quotes from -DCONFIG_... assignments.
+        $settingsDir = "$PSScriptRoot/build_fota_settings_$ImageVersion".Replace('\','/')
+        New-Item -ItemType Directory -Force -Path $settingsDir | Out-Null
+        $utf8 = [System.Text.UTF8Encoding]::new($false)
+        $sysText = (Get-Content "$fotaDir/sysbuild.conf" -Raw) + "`nSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=`"$keyPath`"`n"
+        [IO.File]::WriteAllText("$settingsDir/sysbuild.conf", $sysText, $utf8)
+        [IO.File]::WriteAllText("$settingsDir/version.conf", "CONFIG_MCUBOOT_IMGTOOL_SIGN_VERSION=`"$ImageVersion`"`n", $utf8)
+        $cmakeArgs = @(
+            "-DEXTRA_CONF_FILE=$Role.conf;fota/app.conf;$settingsDir/version.conf",
+            "-DEXTRA_DTC_OVERLAY_FILE=$fotaDir/usb_partitions.overlay",
+            "-DSB_CONF_FILE=$settingsDir/sysbuild.conf",
+            "-Dmcuboot_EXTRA_CONF_FILE=$fotaDir/mcuboot.conf",
+            "-Dmcuboot_DTC_OVERLAY_FILE=$fotaDir/usb_mcuboot.overlay"
+        )
+
+    }
+    # Explicit sysbuild makes the output path identical on every host.
+    Push-Location $SdkDir
+    try {
+        & $python -m west build --sysbuild -p always -b xiao_ble/nrf52840 $PSScriptRoot -d $buildDir -- @cmakeArgs
+        if ($LASTEXITCODE) { throw "Build failed: $Role" }
+    } finally { Pop-Location }
+    $artifact = Join-Path $buildDir 'ble_demo/zephyr/zephyr.uf2'
+    if ($Fota) { $artifact = Join-Path $buildDir 'ble_demo/zephyr/zephyr.signed.bin' }
+    if (!(Test-Path $artifact)) { throw "Missing build artifact: $artifact" }
+    Write-Host "Built $Role : $artifact"
+} finally {
+    foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
+}

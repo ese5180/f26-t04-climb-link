@@ -1,0 +1,5 @@
+#include "usb_partitions.overlay"
+/* This bootloader is an application of the factory UF2 bootloader. */
+/ {
+    chosen { zephyr,code-partition = &boot_partition; };
+};

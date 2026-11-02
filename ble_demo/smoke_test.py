@@ -7,9 +7,22 @@ import time
 import serial
 import codecs
 
-ports = [serial.Serial(p, 115200, timeout=0.05) for p in sys.argv[1:]]
-if len(ports) != 2:
+if len(sys.argv) != 3:
     raise SystemExit("Usage: smoke_test.py CENTRAL_PORT PERIPHERAL_PORT")
+ports = []
+try:
+    for name in sys.argv[1:]:
+        # Set modem lines before opening; testing must not request a reset.
+        port = serial.Serial(port=None, baudrate=115200, timeout=0.05, write_timeout=2)
+        port.dtr = False
+        port.rts = False
+        port.port = name
+        port.open()
+        ports.append(port)
+except Exception:
+    for port in ports:
+        port.close()
+    raise
 logs = ["", ""]
 decoders = [codecs.getincrementaldecoder("utf-8")(errors="replace") for _ in ports]
 
@@ -23,15 +36,26 @@ def pump(seconds):
                 print(f"[{i}] {data}", end="", flush=True)
 
 def send(i, line):
+    # Bound USB writes so a disconnected/stalled console fails instead of
+    # hanging the test. A successful serial write is not a BLE delivery ACK.
     ports[i].write((line + "\n").encode())
-    ports[i].flush()
 
 def require(i, text, start=0):
     assert text in logs[i][start:], f"Port {i}: missing {text!r}"
 
+def require_receipt(sender, starts):
+    # Current transport exposes pending, not an ACK event. Require a successful
+    # send AND peer reception in the caller, then reject all ways pending can
+    # clear without an ACK. This is device receipt, never a human confirmation.
+    send(sender, "/status")
+    pump(.3)
+    require(sender, "pending=0", starts[sender])
+    for i in range(2):
+        recent = logs[i][starts[i]:]
+        for failure in ("DELIVERY_UNKNOWN", "DELIVERY_REPLY failed", "send failed", "DISCONNECTED", "REJECTED"):
+            assert failure not in recent, f"Port {i}: {failure} during delivery"
+
 try:
-    for p in ports:
-        p.dtr = True
     pump(3)
     for i in range(2):
         start = len(logs[i])
@@ -47,22 +71,18 @@ try:
             starts = [len(s) for s in logs]
             send(sender, text)
             pump(1.2)
-            require(sender, f"ID：{'CLIMBER' if sender == 0 else 'BELAYER'} data {text} sent", starts[sender])
+            require(sender, f"ID:{'CLIMBER' if sender == 0 else 'BELAYER'} data {text} sent", starts[sender])
             require(1-sender, f"received data {text} from={'CLIMBER' if sender == 0 else 'BELAYER'}\r\n", starts[1-sender])
-            send(sender, "/status")
-            pump(.3)
-            require(sender, "pending=0", starts[sender])
+            require_receipt(sender, starts)
     for sender in range(2):
         for number, command in enumerate(("TAKE", "SLACK", "STOP", "LOWER", "SAFE"), 1):
             starts = [len(s) for s in logs]
             send(sender, str(number))
             pump(.7)
-            require(sender, f"ID：{'CLIMBER' if sender == 0 else 'BELAYER'} command {command} sent input={number}", starts[sender])
-            require(1-sender, f"ID：{'BELAYER' if sender == 0 else 'CLIMBER'} received command {command} input={number} from={'CLIMBER' if sender == 0 else 'BELAYER'}", starts[1-sender])
+            require(sender, f"ID:{'CLIMBER' if sender == 0 else 'BELAYER'} command {command} sent input={number}", starts[sender])
+            require(1-sender, f"ID:{'BELAYER' if sender == 0 else 'CLIMBER'} received command {command} input={number} from={'CLIMBER' if sender == 0 else 'BELAYER'}", starts[1-sender])
             assert "received data" not in logs[1-sender][starts[1-sender]:]
-            send(sender, "/status")
-            pump(.3)
-            require(sender, "pending=0", starts[sender])
+            require_receipt(sender, starts)
         for line, expected in (("/send 1", "1"), ("TAKE", "TAKE"), ("6", "6"), ("/send /status", "/status")):
             starts = [len(s) for s in logs]
             send(sender, line)
@@ -70,6 +90,7 @@ try:
             require(sender, f"data {expected} sent", starts[sender])
             require(1-sender, f"received data {expected} from={'CLIMBER' if sender == 0 else 'BELAYER'}\r\n", starts[1-sender])
             assert "received command" not in logs[1-sender][starts[1-sender]:]
+            require_receipt(sender, starts)
     starts = [len(s) for s in logs]
     send(0, "x"*161)
     pump(.5)
@@ -84,13 +105,11 @@ try:
         require(i, "LINK READY", starts[i])
         assert logs[i][starts[i]:].index("pair device confirmed") < logs[i][starts[i]:].index("LINK READY")
     starts = [len(s) for s in logs]
-    send(0, "STOP")
+    send(0, "3")
     pump(1)
-    require(0, "data STOP sent", starts[0])
-    send(0, "/status")
-    pump(.3)
-    require(0, "pending=0", starts[0])
-    require(1, "received data STOP", starts[1])
+    require(0, "command STOP sent input=3", starts[0])
+    require(1, "received command STOP input=3", starts[1])
+    require_receipt(0, starts)
     print("\nPASS: generic text, five typed commands both directions, raw escape, UTF-8, fragmentation, receipts, limits, reconnect")
 finally:
     for p in ports:

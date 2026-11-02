@@ -1,0 +1,43 @@
+/* USB installation: keep the factory MBR/SoftDevice and UF2 bootloader.
+ * Factory firmware starts MCUboot at the SD v7 application entry, 0x27000.
+ * Neither UF2 packaging nor our writable partitions may touch those regions.
+ * Both images use this map; MCUboot overrides code-partition below. */
+&flash0 {
+    /delete-node/ partitions;
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        boot_partition: partition@27000 {
+            label = "mcuboot";
+            reg = <0x27000 0x10000>;
+        };
+        slot0_partition: partition@37000 {
+            label = "image-0";
+            reg = <0x37000 0x80000>;
+        };
+        scratch_partition: partition@b7000 {
+            label = "image-scratch";
+            reg = <0xb7000 0x1000>;
+        };
+        storage_partition: partition@b8000 {
+            label = "storage";
+            reg = <0xb8000 0x8000>;
+        };
+    };
+};
+&p25q16h {
+    status = "okay";
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        slot1_partition: partition@0 {
+            label = "image-1";
+            reg = <0x0 0x80000>;
+        };
+    };
+};
+/ {
+    chosen { zephyr,code-partition = &slot0_partition; };
+};

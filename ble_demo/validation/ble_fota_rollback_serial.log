@@ -1,0 +1,5 @@
+BELAYER COM3 serial=BE086B1433A8BB39
+FW version=1.0.0 confirmed=1
+UPDATE slot device=p25q16h@0 offset=0x0 size=0x80000 ready=1
+current device id: BELAYER
+STATUS role=peripheral link=DISCONNECTED pending=0 self=BELAYER partner=CLIMBER

@@ -15,6 +15,9 @@
 #include <stdlib.h>
 #include "ble_transport.h"
 #include "peer_identity.h"
+#ifdef CONFIG_BT_SETTINGS
+#include <zephyr/settings/settings.h>
+#endif
 
 #define SERVICE_VAL BT_UUID_128_ENCODE(0xe5180001, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)
 #define RX_VAL BT_UUID_128_ENCODE(0xe5180002, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)
@@ -368,6 +371,15 @@ int ble_transport_init(ble_receive_cb callback)
     receive_callback = callback;
     int err = bt_enable(NULL);
     if (err) { return err; }
+#ifdef CONFIG_BT_SETTINGS
+    /* Restore identity and bond keys AFTER bt_enable and BEFORE advertising.
+     * Otherwise a phone retains a key the rebooted device has forgotten.
+     * Non-FOTA builds do not enable BT_SETTINGS and keep their original path. */
+    err = settings_load();
+    if (err) { printk("Unable to restore Bluetooth pairing settings (error %d).\n", err); }
+    else { printk("Bluetooth pairing settings loaded.\n"); }
+    if (err) { return err; }
+#endif
     k_work_reschedule(&radio_work, K_NO_WAIT);
     return 0;
 }

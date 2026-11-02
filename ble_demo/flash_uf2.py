@@ -3,15 +3,19 @@
 import argparse
 import errno
 import shutil
+import os
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument("role", choices=("central", "peripheral"))
-parser.add_argument("volume", type=Path, help="Mounted XIAO bootloader volume under /Volumes")
+parser.add_argument("volume", type=Path, help="XIAO bootloader volume, e.g. E:/ or /Volumes/XIAO-SENSE")
 args = parser.parse_args()
 volume = args.volume.resolve()
 info = volume / "INFO_UF2.TXT"
-if volume.parent != Path("/Volumes") or not info.is_file():
+valid_mount = (volume == Path(volume.anchor)) if os.name == "nt" else (volume.parent == Path("/Volumes"))
+# Require a Windows volume root or a macOS mount, plus the board identity file.
+# An arbitrary project directory must never be treated as a flashing target.
+if not valid_mount or not info.is_file():
     parser.error("Choose a mounted UF2 bootloader volume with INFO_UF2.TXT")
 identity = info.read_text()
 if "XIAO" not in identity.upper() or "NRF52840" not in identity.upper():
