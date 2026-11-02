@@ -224,3 +224,5 @@ In the onboard **external QSPI Flash (`p25q16h`)**, at secondary-slot offset **`
 | Wireless FOTA | Implemented — BLE MCUmgr |
 
 **Validation:** BLE upgrade, unconfirmed rollback, confirmation/retention, and post-update wireless operation were demonstrated. In the wrong-key phone test, the device remained on 1.0.3; the exact rejection stage was not captured. Corrupt-image rejection was checked offline; interrupted downloads were not separately tested on hardware. See the [FOTA validation summary](ble_demo/validation/FOTA.md).
+
+[Download BELAYER 1.0.3: signed BIN, initial-install UF2, and public key](ble_demo/releases/1.0.3/README.md)

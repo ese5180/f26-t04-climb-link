@@ -1,5 +1,7 @@
 # BELAYER · BLE FOTA
 
+无需本地签名即可安装：[1.0.3 发布文件与队友使用说明](../releases/1.0.3/README.md)。
+
 当前运行已确认的 1.0.3，已验证 BLE 更新、确认和试运行回退；[验证摘要](../validation/FOTA.md)。CLIMBER 的 FOTA 尚未启用。
 
 ## 构建更新固件
