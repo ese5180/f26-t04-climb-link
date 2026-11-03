@@ -58,17 +58,16 @@ Traditional shouting and rope signals are also common existing solutions.
 
 Differentiator: Climblink does not continuously transmit full voice. Instead, it detects a small number of climbing commands locally and sends them as digital messages through a direct wireless link. The system is designed to be hands-free, screen-free, and to provide haptic/LED feedback with acknowledgement.
 The final input method will be selected after comparing throat-vibration sensing, facial-motion sensing, and head-gesture sensing through stakeholder feedback and first-stage MVP testing.
+
 ### Stakeholders
 
 WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ### System-Level Diagrams
 
-![1790557199528](image/README/1790557199528.png)
 
-![1790557213926](image/README/1790557213926.png)
+![1793599573487](image/README/1793599573487.png)
 
-![1790557232456](image/README/1790557232456.png)
 
 ### Safety and Security Requirements Specification
 
