@@ -7,6 +7,9 @@
 #include <zephyr/mgmt/mcumgr/transport/smp_bt.h>
 #include <string.h>
 #include "fota_support.h"
+#ifdef CONFIG_CLIMBLINK_FLEET
+#include <bluetooth/services/mds.h>
+#endif
 
 /* Catch unmet Kconfig dependencies even if a local SDK tolerates warnings. */
 BUILD_ASSERT(IS_ENABLED(CONFIG_MCUMGR_TRANSPORT_BT) && IS_ENABLED(CONFIG_MCUMGR_GRP_IMG),
@@ -84,7 +87,14 @@ void fota_poll(void)
             BT_UUID_128_ENCODE(0xe5180001, 0x2026, 0x4000, 0x8000, 0x00000000d004ULL)),
     };
     const struct bt_data sd[] = {
+#ifdef CONFIG_CLIMBLINK_FLEET
+        /* Legacy scan response fits one 128-bit UUID plus BELAYER's name.
+         * MDS advertises diagnostic forwarding; SMP remains discoverable by
+         * GATT service discovery when this optional fleet profile is used. */
+        BT_DATA_BYTES(BT_DATA_UUID128_ALL, BT_UUID_MDS_VAL),
+#else
         BT_DATA_BYTES(BT_DATA_UUID128_ALL, SMP_BT_SVC_UUID_VAL),
+#endif
         BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME)-1),
     };
     /* A stopped advertiser returns an error; retry after the next disconnect. */

@@ -1,0 +1,4 @@
+# Copy to fleet/local.conf (gitignored) or a private path outside the repo.
+# Replace the placeholder with Settings -> Project Key from your cloud project.
+# This is NOT the private firmware-signing key or a personal API token.
+CONFIG_MEMFAULT_NCS_PROJECT_KEY="REPLACE_WITH_YOUR_PROJECT_KEY"

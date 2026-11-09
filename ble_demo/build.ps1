@@ -3,6 +3,10 @@ param(
     [string]$SdkDir = 'C:\ncs\v3.4.0',
     [string]$ToolchainDir = $env:NCS_TOOLCHAIN_DIR,
     [switch]$Fota,
+    [switch]$Fleet,
+    [switch]$FleetDemo,
+    [switch]$CloudOta,
+    [string]$MemfaultConfig,
     # Compatibility flag: all FOTA builds now use the proven USB boot layout.
     [switch]$UsbInstall,
     [string]$SigningKey,
@@ -10,6 +14,20 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($UsbInstall -and !$Fota) { throw '-UsbInstall requires -Fota.' }
+if ($CloudOta -and (!$Fota -or !$Fleet)) { throw '-CloudOta requires both -Fota and -Fleet.' }
+if ($FleetDemo -and !$Fleet) { throw '-FleetDemo requires -Fleet.' }
+if ($MemfaultConfig -and !$Fleet) { throw '-MemfaultConfig requires -Fleet.' }
+if ($Fleet) {
+    if ($Role -ne 'peripheral') { throw 'Fleet phone forwarding currently supports BELAYER/peripheral only.' }
+    if (!$MemfaultConfig -or !(Test-Path -LiteralPath $MemfaultConfig -PathType Leaf)) {
+        throw '-Fleet requires -MemfaultConfig pointing to a local Kconfig file with your Memfault Project Key.'
+    }
+    $fleetLocal = Get-Content -LiteralPath $MemfaultConfig -Raw
+    if ($fleetLocal -notmatch '(?m)^CONFIG_MEMFAULT_NCS_PROJECT_KEY="[A-Za-z0-9]{32}"\s*$') {
+        throw 'Memfault config must contain a 32-character alphanumeric Project Key; do not use a personal API token or signing key.'
+    }
+    $fleetLocalPath = (Resolve-Path -LiteralPath $MemfaultConfig).Path.Replace('\','/')
+}
 # Use an explicit Nordic bundle or an already activated NCS terminal.
 # Never select an arbitrary bundle just because it happens to be installed.
 $saved = @{}
@@ -66,6 +84,22 @@ try {
             "-Dmcuboot_DTC_OVERLAY_FILE=$fotaDir/usb_mcuboot.overlay"
         )
 
+    }
+    if ($Fleet) {
+        # Separate artifacts from the existing known-good OTA demonstration.
+        $buildDir += '_fleet'
+        $fleetSettings = "$PSScriptRoot/build_fleet_settings_$ImageVersion".Replace('\','/')
+        New-Item -ItemType Directory -Force -Path $fleetSettings | Out-Null
+        [IO.File]::WriteAllText("$fleetSettings/version.conf",
+            "CONFIG_MEMFAULT_NCS_FW_VERSION=`"$ImageVersion`"`n",
+            [System.Text.UTF8Encoding]::new($false))
+        $cmakeArgs[0] += ";fleet/app.conf;$fleetSettings/version.conf;$fleetLocalPath"
+        if ($FleetDemo) { $cmakeArgs[0] += ';fleet/demo.conf' }
+        if ($CloudOta) {
+            $buildDir += '_cloud'
+            # Last overlay enables the official cloud metadata group.
+            $cmakeArgs[0] += ';fleet/cloud_ota.conf'
+        }
     }
     # Explicit sysbuild makes the output path identical on every host.
     Push-Location $SdkDir

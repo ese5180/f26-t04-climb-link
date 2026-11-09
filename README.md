@@ -65,9 +65,7 @@ WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ### System-Level Diagrams
 
-
 ![1793599573487](image/README/1793599573487.png)
-
 
 ### Safety and Security Requirements Specification
 
@@ -171,10 +169,9 @@ The receiving device shall confirm successful receipt of a command, and the send
 SRS-08 — User acknowledgement
 The receiving user shall be able to send an acknowledgement back to the sender.
 
-
 ## 3.5 Wireless Demo & Secure Firmware Updates
 
-Two XIAO nRF52840 Sense boards run the same Zephyr project with CLIMBER (central) and BELAYER (peripheral) roles. BLE communication supports five climbing commands, text, device receipts, and reconnection. BELAYER currently runs confirmed firmware **1.0.3** with signed BLE FOTA; CLIMBER FOTA remains planned for the final submission.
+Two XIAO nRF52840 Sense boards run the same Zephyr project with CLIMBER (central) and BELAYER (peripheral) roles. BLE communication supports five climbing commands, text, device receipts, and reconnection. The Section 3.5 baseline used confirmed BELAYER firmware **1.0.3** with signed BLE FOTA. The Section 3.6 cloud update reached **1.0.6**; CLIMBER runs the wireless application without FOTA.
 
 ### 3.5.1 Bootloading process and firmware security
 
@@ -215,13 +212,81 @@ In the onboard **external QSPI Flash (`p25q16h`)**, at secondary-slot offset **`
 
 **Required FOTA implementation:**
 
-| Requirement | Status |
-|---|---|
-| MCUboot support in Zephyr | Implemented |
-| External Flash image storage | Implemented — 512 KiB QSPI update slot |
+| Requirement                     | Status                                  |
+| ------------------------------- | --------------------------------------- |
+| MCUboot support in Zephyr       | Implemented                             |
+| External Flash image storage    | Implemented — 512 KiB QSPI update slot |
 | Uniquely generated signing keys | Implemented — team ECDSA-P256 key pair |
-| Wireless FOTA | Implemented — BLE MCUmgr |
+| Wireless FOTA                   | Implemented — BLE MCUmgr               |
 
 **Validation:** BLE upgrade, unconfirmed rollback, confirmation/retention, and post-update wireless operation were demonstrated. In the wrong-key phone test, the device remained on 1.0.3; the exact rejection stage was not captured. Corrupt-image rejection was checked offline; interrupted downloads were not separately tested on hardware. See the [FOTA validation summary](ble_demo/validation/FOTA.md).
 
 [Download BELAYER 1.0.3: signed BIN, initial-install UF2, and public key](ble_demo/releases/1.0.3/README.md)
+
+## 3.6 Fleet Management
+
+BELAYER sends diagnostics to **Memfault / nRF Cloud** through the iPhone **nRF Connect Device Manager**. CLIMBER provides test commands.
+
+### OTA and version information
+
+Cloud release **1.0.6** was discovered and downloaded by the phone. BELAYER booted **1.0.6 / Trial**, and the cloud reported **1.0.6**.
+
+![1794239468880](image/README/1794239468880.jpg)
+
+<!-- Evidence destination: image/fleet/ota-phone.png -->
+
+![1794239523868](image/README/1794239523868.png)
+
+<!-- Evidence destination: image/fleet/ota-version.png -->
+
+### Coredump collection
+
+`/fleet crash ASSERT` produced a **5,460-byte** RAM coredump. After reset, the phone forwarded it and the cloud resolved **Assert at fleet_command**.
+
+![1794239627416](image/README/1794239627416.png)
+
+<!-- Evidence destination: image/fleet/coredump.png -->
+
+The matching application ELF provides symbols. RAM dumps do not survive power loss; retention was demonstrated for the tested reset path.
+
+### MCU reboot reasons
+
+The cloud recorded **User Reset**. This was triggered with `/fleet reboot CONFIRM`.
+
+![1794240798942](image/README/1794240798942.png)
+
+<!-- Evidence destination: image/fleet/reboots.png -->
+
+### Metrics
+
+**Power:** `climb_usb_vbus_present = 1` reports actual USB supply detection. Battery percentage is not measured.
+
+![1794240896397](image/README/1794240896397.png)
+
+<!-- Evidence destination: image/fleet/power.png -->
+
+**Zephyr defaults:** CPU, thread and Bluetooth metrics are collected. `AllTasksCpuUsage` reports CPU cycles.
+
+![1794240947387](image/README/1794240947387.png)
+
+<!-- Evidence destination: image/fleet/default-metrics.png -->
+
+**Business data:** CLIMBER sent TAKE commands; BELAYER reported a nonzero `climb_commands_received` value. Counts reset each heartbeat; later zero values are expected.
+
+![1794242224820](image/README/1794242224820.png)
+
+<!-- Evidence destination: image/fleet/business-metric.png -->
+
+### Build and demo
+
+From an activated **NCS 3.4.0** PowerShell, in `ble_demo`:
+
+```powershell
+.\build.ps1 peripheral -Fota -Fleet -CloudOta -FleetDemo -ImageVersion 1.0.6 -MemfaultConfig .\fleet\local.conf -SigningKey C:\private\climblink-signing.pem -SdkDir D:\ncs\v3.4.0
+```
+
+Use the existing team signing key and your local Project Key configuration. Neither is included here.
+
+For the demo: check cloud update/version; show the assertion issue and reboot reasons; show power, default and business metrics. Disconnect the phone for CLIMBER communication, then disconnect CLIMBER to restore phone forwarding. Keep BELAYER powered.
+
+[Cloud OTA procedure](ble_demo/fleet/CLOUD_OTA.md) · [Diagnostics procedure](ble_demo/fleet/README.md)

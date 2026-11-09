@@ -15,6 +15,10 @@
 #include <stdlib.h>
 #include "ble_transport.h"
 #include "peer_identity.h"
+#include "fleet_support.h"
+#ifdef CONFIG_CLIMBLINK_FLEET
+#include <bluetooth/services/mds.h>
+#endif
 #ifdef CONFIG_BT_SETTINGS
 #include <zephyr/settings/settings.h>
 #endif
@@ -55,6 +59,7 @@ static uint32_t next_id;
 static uint32_t pending_id;
 static int64_t pending_since;
 static bool pending;
+static bool pending_command;
 static atomic_t reset_session;
 
 static bool enqueue(const void *data, uint16_t len)
@@ -188,6 +193,9 @@ static const struct bt_data advertising[] = {
     BT_DATA_BYTES(BT_DATA_UUID128_ALL, SERVICE_VAL),
 };
 static const struct bt_data scan_response[] = {
+#ifdef CONFIG_CLIMBLINK_FLEET
+    BT_DATA_BYTES(BT_DATA_UUID128_ALL, BT_UUID_MDS_VAL),
+#endif
     BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME)-1),
 };
 static void start_radio(struct k_work *work)
@@ -278,7 +286,10 @@ static void process_packet(const struct packet *packet)
     if (!atomic_get(&ready)) { printk("REJECTED: partner ID not confirmed\n"); return; }
     if (len == 5 && data[0] == FRAME_ACK) {
         uint32_t id = sys_get_le32(data + 1);
-        if (pending && pending_id == id) { pending = false; }
+        if (pending && pending_id == id) {
+            if (pending_command) { fleet_record(FLEET_COMMAND_ACKED); }
+            pending = false;
+        }
         return;
     }
     if (len < HEADER_SIZE || (data[0] != BLE_MESSAGE_TEXT && data[0] != BLE_MESSAGE_COMMAND)) {
@@ -310,6 +321,7 @@ static void process_packet(const struct packet *packet)
         printk("REJECTED invalid message\n"); return;
     }
     incoming[incoming_len] = 0;
+    if (incoming_type == BLE_MESSAGE_COMMAND) { fleet_record(FLEET_COMMAND_RECEIVED); }
     if (receive_callback) { receive_callback(incoming_type, (const uint8_t *)incoming, incoming_len); }
     uint8_t reply[5] = { FRAME_ACK };
     sys_put_le32(id, reply + 1);
@@ -330,6 +342,7 @@ int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t l
     pending_id = id;
     pending_since = k_uptime_get();
     pending = true;
+    pending_command = type == BLE_MESSAGE_COMMAND;
     int err = 0;
     for (size_t offset = 0, index = 0; offset < len; index++) {
         uint8_t frame[FRAME_MAX] = {0};
@@ -346,7 +359,10 @@ int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t l
         if (err) { break; }
         offset += chunk;
     }
-    if (err) { pending = false; }
+    if (err) {
+        pending = false;
+        if (pending_command) { fleet_record(FLEET_COMMAND_SEND_FAILED); }
+    } else if (pending_command) { fleet_record(FLEET_COMMAND_SENT); }
     return err;
 }
 int ble_send_text(const char *text)
@@ -386,7 +402,10 @@ int ble_transport_init(ble_receive_cb callback)
 void ble_transport_poll(void)
 {
     if (atomic_cas(&reset_session, 1, 0)) {
-        if (pending) { printk("DELIVERY_UNKNOWN connection changed id=%u\n", pending_id); }
+        if (pending) {
+            printk("DELIVERY_UNKNOWN connection changed id=%u\n", pending_id);
+            if (pending_command) { fleet_record(FLEET_COMMAND_DELIVERY_UNKNOWN); }
+        }
         pending = false;
         peer_hello_seen = false;
         peer_ack_seen = false;
@@ -411,6 +430,7 @@ void ble_transport_poll(void)
         }
     }
     if (pending && k_uptime_get() - pending_since > 3000) {
+        if (pending_command) { fleet_record(FLEET_COMMAND_ACK_TIMEOUT); }
         printk("DELIVERY_UNKNOWN timeout id=%u (do not assume not received)\n", pending_id);
         pending = false;
     }

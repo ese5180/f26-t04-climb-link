@@ -1,0 +1,9 @@
+/* Counters are deltas per heartbeat, gauges describe the collection instant. */
+MEMFAULT_METRICS_KEY_DEFINE(climb_commands_sent, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_commands_received, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_commands_acked, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_ack_timeouts, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_delivery_unknown, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_send_failures, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_usb_vbus_present, kMemfaultMetricType_Unsigned)
+MEMFAULT_METRICS_KEY_DEFINE(climb_business_link_ready, kMemfaultMetricType_Unsigned)

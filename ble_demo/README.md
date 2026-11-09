@@ -60,6 +60,9 @@ python flash_uf2.py central E:/
 
 ## 参考
 
+- [Fleet Management 第 2–4 项](fleet/README.md)：Memfault 诊断、供电状态和业务指标，包含 1.0.4 会话验证范围。
+- [云端 OTA 第 1 项](fleet/CLOUD_OTA.md)：现有 nRF Manager 查询、下载和更新；新增配置尚未编译或实机验证。
+
 - [核心框架](ARCHITECTURE.md)：代码职责与数据流。
 - [Checkoff](CHECKOFF.md)：演示顺序、启动图、说明答案。
 - [FOTA 验证摘要](validation/FOTA.md)；[无线自动测试日志](validation/wireless_current_both_boards.log)。

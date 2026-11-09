@@ -11,4 +11,17 @@ config DEMO_PARTNER_ID
 config CLIMBLINK_FOTA
     bool "MCUboot and BLE update diagnostics"
     default n
+config CLIMBLINK_FLEET
+    bool "Memfault diagnostics for assignment 3.6 (items 2-4)"
+    depends on !DEMO_CENTRAL
+    depends on SOC_NRF52840
+    default n
+config CLIMBLINK_FLEET_DEMO_COMMANDS
+    bool "Enable explicit crash and reboot demonstration commands"
+    depends on CLIMBLINK_FLEET
+    default n
+config CLIMBLINK_CLOUD_OTA
+    bool "Memfault cloud release discovery through the existing phone app"
+    depends on CLIMBLINK_FLEET && CLIMBLINK_FOTA
+    default n
 source "Kconfig.zephyr"

@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ble_transport.h"
 #include "app_commands.h"
+#include "fleet_support.h"
 #ifdef CONFIG_CLIMBLINK_FOTA
 #include "fota_support.h"
 #endif
@@ -53,6 +54,7 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 }
 static void input_line(const char *line)
 {
+    if (fleet_command(line)) { return; }
 #ifdef CONFIG_CLIMBLINK_FOTA
     if (fota_command(line)) { return; }
 #endif
@@ -83,6 +85,7 @@ static void input_line(const char *line)
 }
 int main(void)
 {
+    fleet_init();
     if (!device_is_ready(console)) { return 0; }
     if (gpio_is_ready_dt(&led)) { gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE); }
     if (gpio_is_ready_dt(&feedback)) { gpio_pin_configure_dt(&feedback, GPIO_OUTPUT_INACTIVE); }
@@ -101,6 +104,7 @@ int main(void)
         /* Drain queued BLE packets, advance the ID handshake and expire ACKs.
          * All business sends and receive callbacks share this main thread. */
         ble_transport_poll();
+        fleet_poll();
 #ifdef CONFIG_CLIMBLINK_FOTA
         fota_poll();
 #endif
