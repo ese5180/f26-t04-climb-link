@@ -231,6 +231,8 @@ BELAYER sends diagnostics to **Memfault / nRF Cloud** through the iPhone **nRF C
 
 Firmware releases are managed in Memfault / nRF Cloud. The phone reads BELAYER’s hardware, software type, and current version, then downloads the matching activated release. It transfers the signed image to BELAYER over BLE using MCUmgr.
 
+![1794285173573](image/README/1794285173573.png)
+
 ![1794239468880](image/README/1794239468880.jpg)
 
 <!-- Evidence destination: image/fleet/ota-phone.png -->
