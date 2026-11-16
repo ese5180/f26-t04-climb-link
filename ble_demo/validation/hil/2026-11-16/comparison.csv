@@ -1,0 +1,4 @@
+mode,duration_s,supply_V,average_current_mA,peak_current_mA,charge_mC,raw_file
+normal,15,5,2.93,16.38,44.01,ppk2-20261116T161524.ppk2
+low_power,15,5,2.82,13.82,42.36,ppk2-20261116T161659.ppk2
+low_power_initial_with_spikes,60,5,2.97,125.89,178.43,ppk2-20261116T161328.ppk2

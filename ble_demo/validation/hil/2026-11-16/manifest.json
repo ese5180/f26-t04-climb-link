@@ -1,0 +1,32 @@
+{
+  "note": "Retrospective evidence collection on 2026-11-16. Measurements were made before these commits. Firmware was built from a dirty workspace containing separate CLIMBER FOTA/Fleet work; this commit is not claimed to reproduce the binary byte-for-byte.",
+  "code_commit": "1859f68bae29f1843e1202c35d44ce88c3941b30",
+  "artifacts": {
+    "BELAYER-1.0.7-signed.bin": {
+      "bytes": 306238,
+      "sha256": "d41fe8bde05db425ec93d242668b2485b162a5bc76e6c9e2c476d6f3c0106419"
+    },
+    "BELAYER-1.0.8-signed.bin": {
+      "bytes": 306439,
+      "sha256": "9e60040e39f0059d63df4cad464bc6ceafe45dad70f0c879f98167bd2d3e6e15"
+    }
+  },
+  "evidence": {
+    "comparison.csv": "3e775b9a8dd36f48fd918bf51c0bd8f2bf42236c8ec8d4a85b13f6fe3cf13760",
+    "1.0.8-HIL-results.json": "a7975429bba63c0602ee2685e89b9c6d0df76972474bf3ff8c3de44b7190dfd7",
+    "lowpower-business-regression.log": "7fe3d5bd1179eec9729df367b7ff396545c9ad1465099af0f37c11fd6d2ff296",
+    "1.0.8-power-regression.log": "c893de295df450bea9f13d104c33750b51c0d9d00e1499d1740f0fdb1fd87483",
+    "1.0.8-normal-power-link.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "1.0.8-low-power-link.log": "05e9052c78d5a0a8476b90715f07581e985b1c96dcb64a8369b51f171e2e9908",
+    "1.0.8-ack-test.log": "0cf9521ada30f02a676001c8a0a31212a7c77a0c1505af0cf11fb2e5409c4934",
+    "1.0.8-normal-link-test.log": "71fa6289eb8b7011c5a0eb23a58367f837d2c6451fd5ceb7b35fed01a2398cbf",
+    "1.0.8-low-idle-retest.log": "e14e3ac09cd300b35d5ea6529aeb0d6af926d254ac31be8d28478b899c053c64",
+    "ppk2-20261116T161524.ppk2": "52152959af37d319065e680a38c27c6c3e5461ec19ea0295748b9bf3b2160f50",
+    "ppk2-20261116T161659.ppk2": "0a60db9f9957f1fa386165134fd32fe48016f432c7ad91beb18772601614351b",
+    "ppk2-20261116T161328.ppk2": "075db85cac128405794004420f5261af526ec535055db96c8ac47a62ff597e81",
+    "ppk2-20261116T175904.ppk2": "bf72b1238e5f39802de75453892e7a20559c71e561816631d2c7646bc67264a5",
+    "ppk2-20261116T180101.ppk2": "d9c53092cf04325afe15f59ad5a34af115c742e31c3958547deeb0edd178b7b5"
+  },
+  "log_format": "Serial line endings normalized to LF; event text preserved.",
+  "hash_format": "Evidence hashes refer to Git-stored bytes (LF-normalized text)."
+}

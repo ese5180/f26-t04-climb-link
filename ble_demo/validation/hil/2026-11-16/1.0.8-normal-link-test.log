@@ -1,0 +1,5 @@
+COM3: POWER normal: green link LED on when ready; main loop polls every 10 ms; BLE active
+COM3: current device id: BELAYER
+STATUS role=peripheral link=READY pending=0 self=BELAYER partner=CLIMBER
+COM10: current device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER

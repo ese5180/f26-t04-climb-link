@@ -1,0 +1,40 @@
+> /fleet
+FLEET serial=4ACA5CAC462F1B76 hardware=xiao-nrf52840-sense-climber-v1 software=climblink-climber version=1.0.5
+FLEET cloud OTA metadata=enabled (MCUmgr group 128); cloud release availability is checked by phone
+FLEET USB VBUS=present (battery SoC/charging not measured)
+FLEET reboot hardware=0x0 prior=0x0
+FLEET coredump=none bytes=0 storage=noinit-RAM
+FLEET export=MDS heartbeat=60s; forwarding requires phone + Internet
+FLEET current interval: sent=0 received=0 acked=0 timeouts=0 unknown=0 failed=0
+
+> 1
+ID:CLIMBER command TAKE sent input=1
+
+> 2
+ID:CLIMBER command SLACK sent input=2
+
+> 3
+ID:CLIMBER command STOP sent input=3
+
+> 4
+ID:CLIMBER command LOWER sent input=4
+
+> 5
+ID:CLIMBER command SAFE sent input=5
+
+> /status
+current device id: CLIMBER
+STATUS role=central link=READY pending=0 self=CLIMBER partner=BELAYER
+
+> /fleet
+FLEET serial=4ACA5CAC462F1B76 hardware=xiao-nrf52840-sense-climber-v1 software=climblink-climber version=1.0.5
+FLEET cloud OTA metadata=enabled (MCUmgr group 128); cloud release availability is checked by phone
+FLEET USB VBUS=present (battery SoC/charging not measured)
+FLEET reboot hardware=0x0 prior=0x0
+FLEET coredump=none bytes=0 storage=noinit-RAM
+FLEET export=MDS heartbeat=60s; forwarding requires phone + Internet
+FLEET current interval: sent=5 received=0 acked=5 timeouts=0 unknown=0 failed=0
+
+> /send /lowpower
+ID:CLIMBER data /lowpower sent
+ID:CLIMBER received data POWER low: green link LED off; BLE and receive feedback active from=BELAYER

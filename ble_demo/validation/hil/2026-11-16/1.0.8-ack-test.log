@@ -1,0 +1,37 @@
+/fleet
+1
+FLEET serial=4ACA5CAC462F1B76 hardware=xiao-nrf52840-sense-climber-v1 software=climblink-climber version=1.0.5
+FLEET cloud OTA metadata=enabled (MCUmgr group 128); cloud release availability is checked by phone
+FLEET USB VBUS=present (battery SoC/charging not measured)
+FLEET reboot hardware=0x0 prior=0x0
+FLEET coredump=none bytes=0 storage=noinit-RAM
+FLEET export=MDS heartbeat=60s; forwarding requires phone + Internet
+FLEET current interval: sent=0 received=0 acked=0 timeouts=0 unknown=0 failed=0
+DISCONNECTED reason=0x08
+ID:CLIMBER command TAKE send failed err=-128
+2
+RADIO SCANNING err=0
+ID:CLIMBER command SLACK send failed err=-128
+CONNECTED
+DISCOVERY type=0 handle=16
+DISCOVERY type=3 handle=17
+3
+4
+DISCOVERY type=3 handle=19
+DISCOVERY type=4 handle=21
+ID:CLIMBER command STOP send failed err=-128
+CHANNEL READY subscribe_err=0
+pair device confirmed
+LINK READY self=CLIMBER partner=BELAYER
+ID:CLIMBER command LOWER sent input=4
+5
+/fleet
+ID:CLIMBER command SAFE sent input=5
+FLEET serial=4ACA5CAC462F1B76 hardware=xiao-nrf52840-sense-climber-v1 software=climblink-climber version=1.0.5
+FLEET cloud OTA metadata=enabled (MCUmgr group 128); cloud release availability is checked by phone
+FLEET USB VBUS=present (battery SoC/charging not measured)
+FLEET reboot hardware=0x0 prior=0x0
+FLEET coredump=none bytes=0 storage=noinit-RAM
+FLEET export=MDS heartbeat=60s; forwarding requires phone + Internet
+FLEET current interval: sent=2 received=0 acked=2 timeouts=0 unknown=0 failed=0
+/status

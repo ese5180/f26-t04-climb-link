@@ -1,0 +1,34 @@
+{
+  "firmware": "BELAYER 1.0.8",
+  "voltage_V": 5,
+  "duration_s_each": 15,
+  "sample_rate_Hz": 100000,
+  "normal": {
+    "average_display_mA": 2.92,
+    "charge_mC": 43.85,
+    "peak_mA": 14.65,
+    "file": "ppk2-20261116T175904.ppk2"
+  },
+  "low": {
+    "average_display_mA": 2.79,
+    "charge_mC": 41.82,
+    "peak_mA": 13.4,
+    "file": "ppk2-20261116T180101.ppk2"
+  },
+  "saving_percent_from_charge": 4.629418472063857,
+  "normal_power_mW_from_charge": 14.616666666666667,
+  "low_power_mW_from_charge": 13.94,
+  "regression": {
+    "sent": 5,
+    "acked": 5,
+    "timeouts": 0,
+    "unknown": 0,
+    "failed": 0,
+    "link": "READY"
+  },
+  "limitations": [
+    "One 15-second sample per mode; not a long-term stability guarantee.",
+    "Includes both LED off and reduced idle polling; CPU-only savings not isolated.",
+    "Earlier intermittent disconnects remain unresolved."
+  ]
+}

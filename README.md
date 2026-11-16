@@ -290,3 +290,19 @@ Use the existing team signing key and your local Project Key configuration. Neit
 For the demo: check cloud update/version; show the assertion issue and reboot reasons; show power, default and business metrics. Disconnect the phone for CLIMBER communication, then disconnect CLIMBER to restore phone forwarding. Keep BELAYER powered.
 
 [Cloud OTA procedure](ble_demo/fleet/CLOUD_OTA.md) · [Diagnostics procedure](ble_demo/fleet/README.md)
+
+## 3.7 Closing the Loop: HIL Testing + AI — Low Power
+
+Codex on Windows assisted firmware changes, build/signing, installation and PPK2
+measurement, followed by BLE command regression. BELAYER 1.0.7 disables the green
+LED; 1.0.8 also replaces connected idle polling with an event-woken wait of up to
+100 ms while preserving handshake/ACK timing and BLE connection parameters.
+
+At 5 V, paired 15-second PPK2 measurements showed **3.7%** total savings for V1
+and **4.6%** for V2. V2 averaged **2.92 → 2.79 mA**, followed by **5/5 command ACKs**.
+These short runs do not isolate CPU-only savings or resolve earlier intermittent
+BLE timeouts. Git records were consolidated retrospectively on 2026-11-16.
+
+[Prompts, iteration log, measurements and HIL evidence](ble_demo/validation/hil/README.md).
+This section covers the low-power feature; the separate peripheral-feature
+requirement and Gradescope submission are not claimed complete here.
