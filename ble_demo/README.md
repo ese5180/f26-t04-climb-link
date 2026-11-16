@@ -60,6 +60,8 @@ python flash_uf2.py central E:/
 
 ## 参考
 
+- [Logic 自动采集与分析](hil/README.md)：控制 Logic 2、保存波形与可选串口日志、生成时序报告；imu8/imu10 已完成实机采集，原始记录保存在开发机。
+- [IMU 手势检测与 HIL 测试](imu/README.md)：可选 CLIMBER Sense 固件；本地 imu11 整合低功耗开关，低功耗时关闭 IMU 测量，退出后恢复。imu11 模式切换尚待实机验证。
 - [Fleet Management 第 2–4 项](fleet/README.md)：Memfault 诊断、供电状态和业务指标，包含 1.0.4 会话验证范围。
 - [云端 OTA 第 1 项](fleet/CLOUD_OTA.md)：现有 nRF Manager 查询、下载和更新；新增配置尚未编译或实机验证。
 
