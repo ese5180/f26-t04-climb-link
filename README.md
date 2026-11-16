@@ -229,7 +229,9 @@ BELAYER sends diagnostics to **Memfault / nRF Cloud** through the iPhone **nRF C
 
 ### OTA and version information
 
-Cloud release **1.0.6** was discovered and downloaded by the phone. BELAYER booted **1.0.6 / Trial**, and the cloud reported **1.0.6**.
+Firmware releases are managed in Memfault / nRF Cloud. The phone reads BELAYER’s hardware, software type, and current version, then downloads the matching activated release. It transfers the signed image to BELAYER over BLE using MCUmgr.
+
+![1794285173573](image/README/1794285173573.png)
 
 ![1794239468880](image/README/1794239468880.jpg)
 
@@ -237,21 +239,21 @@ Cloud release **1.0.6** was discovered and downloaded by the phone. BELAYER boot
 
 ![1794239523868](image/README/1794239523868.png)
 
+MCUboot verifies the image and starts it in trial mode. After checking device operation, /confirm keeps the new version; otherwise, the next reset rolls back. The screenshots show cloud discovery of version 1.0.6 and the device reporting that version after the update.
+
 <!-- Evidence destination: image/fleet/ota-version.png -->
 
 ### Coredump collection
 
-`/fleet crash ASSERT` produced a **5,460-byte** RAM coredump. After reset, the phone forwarded it and the cloud resolved **Assert at fleet_command**.
+Memfault captures coredumps when a supported fault occurs, preserving the crash context for debugging. We tested this using `/fleet crash ASSERT` to trigger a deliberate assertion. After restart, the phone forwarded the coredump to the cloud, where the matching application ELF enabled function names and the call stack to be resolved.
 
-![1794239627416](image/README/1794239627416.png)
+![1794284822795](image/README/1794284822795.png)
 
 <!-- Evidence destination: image/fleet/coredump.png -->
 
-The matching application ELF provides symbols. RAM dumps do not survive power loss; retention was demonstrated for the tested reset path.
-
 ### MCU reboot reasons
 
-The cloud recorded **User Reset**. This was triggered with `/fleet reboot CONFIRM`.
+Memfault records the reset cause during startup and uploads a reboot event through the phone. Running `/fleet reboot CONFIRM` marks an intentional user reset before restarting the device.
 
 ![1794240798942](image/README/1794240798942.png)
 
@@ -259,37 +261,23 @@ The cloud recorded **User Reset**. This was triggered with `/fleet reboot CONFIR
 
 ### Metrics
 
-**Power:** `climb_usb_vbus_present = 1` reports actual USB supply detection. Battery percentage is not measured.
+**Power:** BELAYER reads the nRF52840 USB VBUS detection status and includes it in each heartbeat. The metric `climb_usb_vbus_present = 1` confirms that USB power was detected.
 
-![1794240896397](image/README/1794240896397.png)
+![1794285023135](image/README/1794285023135.png)
 
 <!-- Evidence destination: image/fleet/power.png -->
 
-**Zephyr defaults:** CPU, thread and Bluetooth metrics are collected. `AllTasksCpuUsage` reports CPU cycles.
+**Zephyr defaults:** The Memfault integration collects Zephyr runtime metrics, including CPU and thread information, together with Bluetooth metrics. Reports are normally generated every 60 seconds and forwarded by the phone.`AllTasksCpuUsage` reports CPU cycles.
 
 ![1794240947387](image/README/1794240947387.png)
 
 <!-- Evidence destination: image/fleet/default-metrics.png -->
 
-**Business data:** CLIMBER sent TAKE commands; BELAYER reported a nonzero `climb_commands_received` value. Counts reset each heartbeat; later zero values are expected.
+**Business data:** CLIMBER sent TAKE commands over BLE, and BELAYER counted the received commands. We then disconnected CLIMBER and connected the phone to forward the buffered reports to the cloud. The metric climb_commands_received shows the number of commands received during each heartbeat interval.
 
 ![1794242224820](image/README/1794242224820.png)
 
 <!-- Evidence destination: image/fleet/business-metric.png -->
-
-### Build and demo
-
-From an activated **NCS 3.4.0** PowerShell, in `ble_demo`:
-
-```powershell
-.\build.ps1 peripheral -Fota -Fleet -CloudOta -FleetDemo -ImageVersion 1.0.6 -MemfaultConfig .\fleet\local.conf -SigningKey C:\private\climblink-signing.pem -SdkDir D:\ncs\v3.4.0
-```
-
-Use the existing team signing key and your local Project Key configuration. Neither is included here.
-
-For the demo: check cloud update/version; show the assertion issue and reboot reasons; show power, default and business metrics. Disconnect the phone for CLIMBER communication, then disconnect CLIMBER to restore phone forwarding. Keep BELAYER powered.
-
-[Cloud OTA procedure](ble_demo/fleet/CLOUD_OTA.md) · [Diagnostics procedure](ble_demo/fleet/README.md)
 
 ## 3.7 Closing the Loop: HIL Testing + AI — Low Power
 
