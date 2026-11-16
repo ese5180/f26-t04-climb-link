@@ -1,0 +1,13 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+/ {
+    zephyr,user {
+        /* XIAO D0=P0.02 read; D1=P0.03 process + success suffix. */
+        sample-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+        event-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+/* Initialize in main after the board's IMU power rail has settled. */
+&lsm6ds3tr_c {
+    zephyr,deferred-init;
+};

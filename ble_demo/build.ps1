@@ -6,6 +6,7 @@ param(
     [switch]$Fleet,
     [switch]$FleetDemo,
     [switch]$CloudOta,
+    [switch]$Imu,
     [string]$MemfaultConfig,
     # Optional short output root for Windows hosts with a deeply nested repo.
     [string]$BuildRoot,
@@ -15,6 +16,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$ImageVersion = '1.0.0'
 )
 $ErrorActionPreference = 'Stop'
+if ($Imu -and ($Role -ne 'central' -or $Fota -or $Fleet)) { throw '-Imu supports the non-FOTA CLIMBER/central build only.' }
 if ($UsbInstall -and !$Fota) { throw '-UsbInstall requires -Fota.' }
 if ($CloudOta -and (!$Fota -or !$Fleet)) { throw '-CloudOta requires both -Fota and -Fleet.' }
 if ($FleetDemo -and !$Fleet) { throw '-FleetDemo requires -Fleet.' }
@@ -57,6 +59,13 @@ try {
     if ($LASTEXITCODE) { throw 'Activate the NCS terminal or pass -ToolchainDir with its Nordic bundle.' }
     $buildDir = "$PSScriptRoot/build_$Role"
     $cmakeArgs = @("-DEXTRA_CONF_FILE=$Role.conf")
+    $boardTarget = 'xiao_ble/nrf52840'
+    if ($Imu) {
+        $boardTarget = 'xiao_ble/nrf52840/sense'
+        $buildDir = "$PSScriptRoot/build_central_imu"
+        $imuOverlay = "$PSScriptRoot/imu/hil.overlay".Replace('\','/')
+        $cmakeArgs = @("-DEXTRA_CONF_FILE=$Role.conf;imu/app.conf", "-DEXTRA_DTC_OVERLAY_FILE=$imuOverlay")
+    }
     if ($Fota) {
         if ($Role -ne 'peripheral') { throw 'Initial FOTA integration supports peripheral only.' }
         if (!$SigningKey -or !(Test-Path -LiteralPath $SigningKey)) {
@@ -109,7 +118,7 @@ try {
     # Explicit sysbuild keeps the application/bootloader subdirectories stable.
     Push-Location $SdkDir
     try {
-        & $python -m west build --sysbuild -p always -b xiao_ble/nrf52840 $PSScriptRoot -d $buildDir -- @cmakeArgs
+        & $python -m west build --sysbuild -p always -b $boardTarget $PSScriptRoot -d $buildDir -- @cmakeArgs
         if ($LASTEXITCODE) { throw "Build failed: $Role" }
     } finally { Pop-Location }
     $artifact = Join-Path $buildDir 'ble_demo/zephyr/zephyr.uf2'

@@ -8,6 +8,7 @@
 #include "ble_transport.h"
 #include "app_commands.h"
 #include "fleet_support.h"
+#include "imu_input.h"
 #ifdef CONFIG_CLIMBLINK_FOTA
 #include "fota_support.h"
 #endif
@@ -28,9 +29,21 @@ static bool power_command(const char *data, size_t len, bool remote)
     const char *on = "/lowpower on";
     const char *off = "/lowpower off";
     const char *status = "/lowpower";
-    if (len == strlen(on) && !memcmp(data, on, len)) { low_power = true; }
-    else if (len == strlen(off) && !memcmp(data, off, len)) { low_power = false; }
+    bool requested = low_power;
+    if (len == strlen(on) && !memcmp(data, on, len)) { requested = true; }
+    else if (len == strlen(off) && !memcmp(data, off, len)) { requested = false; }
     else if (!(len == strlen(status) && !memcmp(data, status, len))) { return false; }
+
+    /* Stop the optional IMU before allowing the 100 ms idle wait. */
+    if (requested != low_power) {
+        int err = imu_input_set_enabled(!requested);
+        if (err) {
+            printk("POWER change failed: IMU err=%d; mode unchanged\n", err);
+            if (remote) { ble_send_text("POWER change failed: IMU; mode unchanged"); }
+            return true;
+        }
+        low_power = requested;
+    }
 
     const char *reply = low_power ? "POWER low: green LED off; idle wait up to 100 ms, RX wakes immediately; BLE active"
                                   : "POWER normal: green link LED on when ready; main loop polls every 10 ms; BLE active";
@@ -79,6 +92,7 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 static void input_line(const char *line)
 {
     if (power_command(line, strlen(line), false)) { return; }
+    if (imu_input_command(line)) { return; }
     if (fleet_command(line)) { return; }
 #ifdef CONFIG_CLIMBLINK_FOTA
     if (fota_command(line)) { return; }
@@ -111,6 +125,7 @@ static void input_line(const char *line)
 int main(void)
 {
     fleet_init();
+    imu_input_init();
     if (!device_is_ready(console)) { return 0; }
     if (gpio_is_ready_dt(&led)) { gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE); }
     if (gpio_is_ready_dt(&feedback)) { gpio_pin_configure_dt(&feedback, GPIO_OUTPUT_INACTIVE); }
@@ -129,6 +144,7 @@ int main(void)
         /* Drain queued BLE packets, advance the ID handshake and expire ACKs.
          * All business sends and receive callbacks share this main thread. */
         ble_transport_poll();
+        imu_input_poll();
         fleet_poll();
 #ifdef CONFIG_CLIMBLINK_FOTA
         fota_poll();

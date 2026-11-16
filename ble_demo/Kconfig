@@ -25,3 +25,8 @@ config CLIMBLINK_CLOUD_OTA
     depends on CLIMBLINK_FLEET && CLIMBLINK_FOTA
     default n
 source "Kconfig.zephyr"
+config CLIMBLINK_IMU
+    bool "CLIMBER IMU tilt HIL demonstration"
+    depends on DEMO_CENTRAL
+    depends on SENSOR && GPIO
+    default n
