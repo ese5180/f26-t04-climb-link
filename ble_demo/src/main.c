@@ -14,10 +14,32 @@
 
 static const struct device *console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led1), gpios);
-/* Blue is a brief device-received indication; green remains link-ready.
+/* Blue is a brief device-received indication; green normally shows link-ready.
  * The callback runs in the main thread, so a deadline needs no locking. */
 static const struct gpio_dt_spec feedback = GPIO_DT_SPEC_GET(DT_ALIAS(led2), gpios);
 static int64_t feedback_until;
+/* Low-power mode suppresses the green LED and unnecessary idle polling.
+ * BLE connection parameters and receive feedback remain unchanged.
+ * Volatile on purpose: a restart restores the original visible link indicator. */
+static bool low_power;
+
+static bool power_command(const char *data, size_t len, bool remote)
+{
+    const char *on = "/lowpower on";
+    const char *off = "/lowpower off";
+    const char *status = "/lowpower";
+    if (len == strlen(on) && !memcmp(data, on, len)) { low_power = true; }
+    else if (len == strlen(off) && !memcmp(data, off, len)) { low_power = false; }
+    else if (!(len == strlen(status) && !memcmp(data, status, len))) { return false; }
+
+    const char *reply = low_power ? "POWER low: green LED off; idle wait up to 100 ms, RX wakes immediately; BLE active"
+                                  : "POWER normal: green link LED on when ready; main loop polls every 10 ms; BLE active";
+    printk("%s\n", reply);
+    /* The PPK2-powered board has no USB console. Its connected peer can send
+     * /send /lowpower on|off and receive this state report over existing BLE. */
+    if (remote) { ble_send_text(reply); }
+    return true;
+}
 /* NCS 3.4.0's next-generation CDC driver starts USB OUT transfers when RX
  * interrupts are enabled. poll_in() alone does not start the first transfer.
  * Drain the UART here, but leave parsing and all BLE operations in main(). */
@@ -36,11 +58,13 @@ static void console_rx_ready(const struct device *dev, void *user_data)
                 atomic_set(&console_overrun, 1);
             }
         }
+        ble_transport_wake();
     }
 }
 static void received(enum ble_message_type type, const uint8_t *data, size_t len)
 {
     if (type == BLE_MESSAGE_TEXT) {
+        if (power_command((const char *)data, len, true)) { return; }
         printk("ID:%s received data %.*s from=%s\n", CONFIG_DEMO_DEVICE_ID, (int)len, (const char *)data, CONFIG_DEMO_PARTNER_ID);
     } else {
         enum app_command command;
@@ -54,6 +78,7 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 }
 static void input_line(const char *line)
 {
+    if (power_command(line, strlen(line), false)) { return; }
     if (fleet_command(line)) { return; }
 #ifdef CONFIG_CLIMBLINK_FOTA
     if (fota_command(line)) { return; }
@@ -132,10 +157,21 @@ int main(void)
                 if (used < sizeof(line)-1) { line[used++] = c; } else { overflow = true; }
             } else { overflow = true; }
         }
-        if (gpio_is_ready_dt(&led)) { gpio_pin_set_dt(&led, ble_transport_ready()); }
+        if (gpio_is_ready_dt(&led)) { gpio_pin_set_dt(&led, ble_transport_ready() && !low_power); }
         if (gpio_is_ready_dt(&feedback)) {
             gpio_pin_set_dt(&feedback, k_uptime_get() < feedback_until);
         }
-        k_sleep(K_MSEC(10));
+        if (low_power && ble_transport_ready() && !ble_transport_pending()) {
+            /* Connected idle: up to ten timed wakeups/second instead of ~100.
+             * BLE RX and console RX wake immediately via the semaphore. Keep
+             * the LED deadline precise and periodically service Fleet/FOTA.
+             * Handshake and pending ACKs retain the original 10 ms cadence.
+             * This blocks only main; Zephyr's BLE threads/radio keep running. */
+            int64_t remaining = feedback_until - k_uptime_get();
+            int32_t wait_ms = (remaining > 0 && remaining < 100) ? (int32_t)remaining : 100;
+            ble_transport_wait(wait_ms);
+        } else {
+            k_sleep(K_MSEC(10));
+        }
     }
 }

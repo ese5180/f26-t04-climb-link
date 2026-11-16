@@ -11,6 +11,10 @@ typedef void (*ble_receive_cb)(enum ble_message_type type, const uint8_t *data, 
 /* Call APIs from the application main thread; enqueue sensor events from other threads/ISRs. */
 int ble_transport_init(ble_receive_cb callback);
 void ble_transport_poll(void);
+/* Wake the main loop from an RX callback/ISR; wait only from main. A binary
+ * semaphore coalesces notifications; the queues retain every actual packet. */
+void ble_transport_wake(void);
+void ble_transport_wait(int32_t timeout_ms);
 bool ble_transport_ready(void);
 bool ble_transport_pending(void);
 void ble_transport_disconnect(void);

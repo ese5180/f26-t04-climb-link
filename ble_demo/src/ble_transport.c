@@ -55,6 +55,16 @@ static size_t incoming_len;
 static uint32_t incoming_id;
 static uint8_t expected_chunk;
 K_MSGQ_DEFINE(inbox, sizeof(struct packet), 16, 4);
+K_SEM_DEFINE(main_wakeup, 0, 1);
+
+void ble_transport_wake(void) { k_sem_give(&main_wakeup); }
+
+void ble_transport_wait(int32_t timeout_ms)
+{
+    /* Do not reset the semaphore before waiting: an RX event arriving between
+     * draining the queues and this call must still wake the main thread. */
+    (void)k_sem_take(&main_wakeup, K_MSEC(timeout_ms));
+}
 static uint32_t next_id;
 static uint32_t pending_id;
 static int64_t pending_since;
@@ -67,7 +77,9 @@ static bool enqueue(const void *data, uint16_t len)
     if (!len || len > FRAME_MAX) { return false; }
     struct packet p = { .len = len };
     memcpy(p.data, data, len);
-    return k_msgq_put(&inbox, &p, K_NO_WAIT) == 0;
+    bool queued = k_msgq_put(&inbox, &p, K_NO_WAIT) == 0;
+    if (queued) { ble_transport_wake(); }
+    return queued;
 }
 static ssize_t write_rx(struct bt_conn *conn, const struct bt_gatt_attr *attr,
                         const void *buf, uint16_t len, uint16_t offset, uint8_t flags)

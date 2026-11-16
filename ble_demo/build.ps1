@@ -7,6 +7,8 @@ param(
     [switch]$FleetDemo,
     [switch]$CloudOta,
     [string]$MemfaultConfig,
+    # Optional short output root for Windows hosts with a deeply nested repo.
+    [string]$BuildRoot,
     # Compatibility flag: all FOTA builds now use the proven USB boot layout.
     [switch]$UsbInstall,
     [string]$SigningKey,
@@ -101,7 +103,10 @@ try {
             $cmakeArgs[0] += ';fleet/cloud_ota.conf'
         }
     }
-    # Explicit sysbuild makes the output path identical on every host.
+    if ($BuildRoot) {
+        $buildDir = Join-Path ([IO.Path]::GetFullPath($BuildRoot)) (Split-Path $buildDir -Leaf)
+    }
+    # Explicit sysbuild keeps the application/bootloader subdirectories stable.
     Push-Location $SdkDir
     try {
         & $python -m west build --sysbuild -p always -b xiao_ble/nrf52840 $PSScriptRoot -d $buildDir -- @cmakeArgs
