@@ -1,125 +1,73 @@
-# 作业 3.6 第 1 项：云端 OTA 管理与版本信息
+# Fleet · Cloud OTA workflow
 
-状态：代码及配置已编写；这次修改尚未编译、安装或完成云端更新验证。
-现有 1.0.4 的诊断演示不代表云端 OTA 已通过。
+更新：2026-11-16。BELAYER 云端 OTA 闭环已由用户现场确认；CLIMBER 本地固件
+也已完成云端 1.0.6 更新、确认及业务检查，详见 [验证记录](../validation/FOTA.md)。
+**CLIMBER OTA/Fleet 源码扩展暂未提交，本文描述本地已验证固件；不是声称远端
+当前代码已具备 CLIMBER 构建能力。**
 
-## 实现
+## 工作流
 
-保持现有 MCUboot、团队 ECDSA-P256 密钥、Flash 分区、试运行/确认机制。
-新增 `-CloudOta` 选项，依赖 `-Fota -Fleet`，启用 SDK 自带的
-`CONFIG_MEMFAULT_MCUMGR_GRP`。不自己重写 SMP/CBOR，也不开发手机 App。
+开发电脑修改代码 → 构建并签名 → 在 Memfault/nRF Cloud 发布签名 BIN →
+手机查询匹配更新并下载 → BLE SMP 上传到板子 → MCUboot 验证并启动 →
+检查业务功能、确认版本 → 手机转发新心跳，云端更新设备状态。
 
-官方命令组 128 向 iPhone nRF Connect Device Manager 提供：
+本地 build 不会自动发布固件。手机负责联网，XIAO 不直接连接互联网。
+`/ota on` 也不会上传固件，它只让 CLIMBER 进入可连接手机的维护模式。
 
-| 查询 | 返回 |
+## 两端必须区分
+
+| 字段 | BELAYER | CLIMBER |
+|---|---|---|
+| Software Type | `climblink-belayer` | `climblink-climber` |
+| Hardware Version | `xiao-nrf52840-sense-v1` | `xiao-nrf52840-sense-climber-v1` |
+| 本机 demo serial | `BE086B1433A8BB39` | `4ACA5CAC462F1B76` |
+| 手机接入 | 释放业务连接后连接 BELAYER | `/ota on` 后连接 CLIMBER |
+| 恢复业务通信 | 断开手机、恢复 CLIMBER 扫描 | 断开手机并 `/ota off` |
+
+serial 属于物理板，不随 BELAYER/CLIMBER 固件角色改变。
+`4ACA5CAC462F1B76` 以前运行过 BELAYER，不能继续沿用旧角色标注。
+以目标板 `/fleet` 上报的 serial、software、hardware 为发布与排查依据。
+云端目标匹配不替代签名校验；两端共享团队密钥，手动 BIN 更新仍需选对角色。
+
+## 构建与云端发布
+
+1. 使用 [FOTA 构建命令](../fota/README.md)，保留 `-Fota -Fleet -CloudOta`，
+   两端选择各自角色；修改后用新版本号。沿用团队私钥和本地 Project Key。
+2. **Symbol Files**：上传与该应用 BIN 同次构建的 `zephyr.elf`，用于解析诊断
+   地址和指标。ELF 不是 OTA payload；不要上传 MCUboot ELF 代替应用 ELF。
+3. **OTA Releases**：建立目标发布，添加相应角色的 `zephyr.signed.bin`。
+   核对 software type、hardware version、版本号及文件角色。不要上传 UF2 或 ELF。
+4. 为目标设备所在 cohort 激活发布，核对设备能被该发布覆盖。
+   同一个版本号可以用于两端，但 payload 与目标身份必须各自匹配。
+5. 手机连接目标板，使用 **Check for Updates** 查询并下载。实际界面以 App 为准。
+
+SDK MCUmgr group 128 提供设备更新元数据及 Project Key；手机用这些信息
+访问对应项目。Project Key 用于设备数据/更新接口，不是网页管理账号密码，
+也不是固件签名私钥。构建时保持 Memfault 上报版本与签名镜像版本一致。
+
+## 试运行、确认与云端版本
+
+- 演示人工验证窗口：选择 **Test Only**，启动后检查 `/version` 为 Trial，
+  手机断开后测试两板业务功能，再 `/confirm`。未确认就再次复位会回退。
+- **Test & Confirm** 由升级 App 在新版启动并重连后确认，不会替代业务检查。
+- 已确认后的重启不会回退；主动降级与未确认自动回退是不同操作。
+- 手机 Success 或 Up to date 不是全部证据：核对板上版本、确认状态和业务功能。
+
+云端 Devices 版本来自设备上传的数据，不是仅由发布或烧录动作改变。
+连接手机并开启 Observability，使 MDS 数据通过手机互联网转发；可发送
+`/fleet heartbeat` 请求心跳。默认周期为 60 秒，云端处理也可能有延迟。
+CLIMBER 需要 `/ota on` 接入手机，此时暂停与 BELAYER 通信。
+
+## 排查与证据
+
+| 现象 | 优先检查 |
 |---|---|
-| command 0 | device_serial、hardware_version、software_type、current_version |
-| command 1 | Memfault Project Key |
+| Unsupported | 板上版本、`/fleet` 的 metadata 状态、手机重新建立会话 |
+| Up to date / 无更新 | 项目、软件类型、硬件版本、cohort、已激活候选版本 |
+| 网页仍是旧版本 | 设备实际版本、手机 Observability/MDS 转发、最新心跳 |
+| 改角色后网页仍显示旧身份 | 相同硬件 serial 的历史记录与新 metadata 是否一致；记录后再处理，不把删设备当通用步骤 |
+| Symbol file missing | 上传实际运行 BIN 对应的应用 ELF；不要只看版本号相同 |
 
-手机联网查询云端、下载固件，再用现有 BLE SMP 上传。板子不需要联网。
-MDS 仍负责诊断转发；SMP 的更新与元数据访问继续要求加密连接。
-构建时检查 Memfault 版本与 MCUboot 签名头版本一致。`/fleet` 可检查元数据
-接口是否启用，但不会冒充云端查询结果。
-
-## 1. 后续构建（这次没有执行）
-
-在已进入 NCS 工具链环境的 PowerShell 中执行。先确认本地 Project Key 已配置，
-不要再用 example 覆盖 `fleet/local.conf`。
-
-```powershell
-cd D:\ncs\climblink-fleet\ble_demo
-.\build.ps1 peripheral -Fota -Fleet -CloudOta -ImageVersion 1.0.5 -MemfaultConfig .\fleet\local.conf -SigningKey "C:\Users\Haibara Ai\Desktop\climblink-signing.pem" -SdkDir D:\ncs\v3.4.0
-```
-
-这是安装到设备的基线，输出：
-
-```text
-build_usb_1.0.5_fleet_cloud/ble_demo/zephyr/zephyr.signed.bin
-build_usb_1.0.5_fleet_cloud/ble_demo/zephyr/zephyr.elf
-```
-
-再使用完全相同选项，将 `-ImageVersion` 改为 `1.0.6`，得到云端候选版本。
-本次不需要启用 `-FleetDemo`；如果要保留主动崩溃/重启演示命令，可在两次构建中
-都加上它。每个 ELF 必须对应实际安装的那份 BIN。
-不要重新生成签名私钥；公钥不能替代现有私钥。
-
-## 2. 先安装 1.0.5 基线
-
-现有 1.0.4 没启用元数据组，因此首次仍用手机手动选择签名 BIN 更新至 1.0.5。
-只让 BELAYER 保持与手机连接，CLIMBER 暂时断开。选择 Test Only，启动后核对
-串口 `/version` 与 `/fleet`。预期版本 1.0.5、metadata=enabled。
-在功能检查通过后 `/confirm`；确认以前不要再次复位。
-
-App 可能缓存了 1.0.4 的 UNSUPPORTED 状态：返回扫描页，断开旧会话，再选择
-BELAYER，发 Echo 完成连接/配对，再看 nRF Cloud OTA。不要通过删除设备云端
-记录来解决 App 缓存问题。若仍为 UNSUPPORTED，先核对新版本与构建配置，并记录
-手机 App 版本；不同 App 版本对 group 128 的支持需要实机确认。
-
-## 3. 网页上传符号与发布 1.0.6
-
-在同一个 nRF Cloud/Memfault 项目中操作：
-
-1. 左侧 **Symbol Files → Upload Symbol File**：分别上传两次构建对应的应用
-   `zephyr.elf`，不要上传 MCUboot ELF。
-2. 左侧 **OTA Releases → Create Release**：填写候选软件类型与版本。
-3. 在新 Release 中 **Add OTA payload**，选择 1.0.6 的应用 `zephyr.signed.bin`。
-   不是 UF2、不是 ELF、不是未签名 BIN。使用 Full/普通完整镜像，不用 Delta。
-4. 填写下表的精确匹配值；不要照通用教程把 Hardware Version 填为板名默认值。
-5. **Create activation / Activate**，选择演示设备所在的 `default` cohort，使用
-   Normal 发布。不要启用 A/B、分阶段发布或必须经由某版本的额外限制。
-
-| 字段 | 当前固件的值 |
-|---|---|
-| Hardware Version | `xiao-nrf52840-sense-v1` |
-| Software Type | `climblink-belayer` |
-| Release/Software Version | `1.0.6` |
-| 基线 Current Version | `1.0.5` |
-| 演示设备 serial | `4ACA5CAC462F1B76` |
-| Cohort | `default`（以网页当前设备归属为准） |
-
-Project Key 仅让手机查询/转发；网页发布使用已登录账号权限，不要把签名私钥
-上传网页，也不要把 Project Key 当管理账号密码。
-
-## 4. 手机云端升级与保留/回退
-
-1. 手机现有 **nRF Connect Device Manager** 连接 1.0.5 BELAYER；完成配对。
-2. 进入 **Image** 页，选择 **Check for Updates**，应发现 1.0.6。
-   不再使用 Open Document Picker 手动选择本地文件。
-3. 点击 **Download**，等待下载并选入固件，选择 **Test Only** 再 **Start**。
-   UI 文字以实际安装的 App 为准。不要同时反复切换诊断转发和升级操作。
-4. 重启后串口 `/version` 应显示 1.0.6 / Trial。手机 Success 本身不是升级证据。
-5. 手机断开，接回 CLIMBER，检查 LINK READY 与 TAKE 等真实指令通信。
-6. 正常则在 BELAYER 串口 `/confirm`；再次 `/version` 检查 Confirmed。
-   若要演示回退，应另做一次 Test Only 更新，在确认前复位，检查回到基线版本。
-   已确认的镜像不用于演示未确认回退。
-7. 断开 CLIMBER，手机重连并开启 **Observability**，等待新心跳转发。
-8. 电脑网页 **Devices → 设备 → Timeline/Overview** 核对软件版本为 1.0.6。
-   **OTA Releases** 的 adoption/coverage 更新可能有处理延迟，不以按钮点击代替
-   实际设备版本和心跳验证。
-
-Test & Confirm 可由 App 重连后确认，但它不执行双板业务自检。本演示使用 Test
-Only 加人工检查。设备代码没有加入开机自动确认或无人值守自动安装。
-
-## 5. 问题定位
-
-- **UNSUPPORTED**：检查板上实际版本、`/fleet` 的 metadata 行、App 是否重新建立会话，
-  以及 App 版本是否支持 Memfault MCUmgr 命令组。
-- **Up to date / 无更新**：核对相同项目、cohort、已激活发布、软件类型、硬件型号、
-  候选版本确实较新，以及云端发布/配额限制。
-- **更新后仍旧版本**：读 `/version`，检查签名密钥匹配、文件选对和是否发生回退。
-- **版本反复被推荐**：发布版本、签名版本、Memfault 上报版本必须一致。
-- **指标解析失败**：上传这个版本精确匹配的应用 ELF，查 Processing Log。
-
-## 6. 作业证据
-
-- 基线 1.0.5 的 `/version` 和云端版本。
-- OTA Release 1.0.6、匹配字段、候选文件与 cohort activation。
-- 手机云端发现版本、下载和 BLE 更新过程。
-- 1.0.6 / Trial → 业务验证 → Confirmed，以及云端新版本。
-- 若展示回退，另保存试运行与回退版本的记录，勿与成功保留混为一谈。
-
-目前只完成代码准备；必须完成真实发布和上述验证后才能声称云端 OTA 通过。
-
-参考：[官方 MCUmgr 元数据接口](https://docs.memfault.com/docs/mcu/mcumgr)、
-[云端发布和激活](https://docs.memfault.com/docs/platform/ota)、
-[Nordic BLE Quickstart](https://docs.memfault.com/docs/mcu/quickstart-bluetooth)。
+保留目标字段、发布激活、手机发现更新、板上 Trial/Confirmed、升级后业务功能、
+新心跳后的云端版本等证据。当前已保存的证据和用户报告范围见验证记录；
+本文不把全部排查情形写成已通过的测试。
