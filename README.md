@@ -71,25 +71,7 @@ WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ### System-Level Diagrams
 
-```text
-CLIMBER                                          BELAYER
-Throat sensor                                    Throat sensor
-      |                                                |
-AFE + ADC                                        AFE + ADC
-      |                                                |
-XIAO nRF52840 Sense + Zephyr  <-- BLE commands --> XIAO nRF52840 Sense + Zephyr
-Local recognition              + device receipts Local recognition
-      |                                                |
-Helmet vibration + LED                           Helmet vibration + LED
-Rechargeable battery                             Rechargeable battery
-
-Receiving user -- intentional acknowledgement --> Sender
-                 (interaction TBD; throat sensing preferred)
-
-Either device <-- BLE maintenance --> Phone <-- Internet --> Memfault / nRF Cloud
-```
-
-The diagram shows the target throat-sensing architecture. User acknowledgement interaction remains subject to sensing validation. Cloud access is for maintenance; core partner communication operates offline.
+![1793599573487](image/README/1793599573487.png)
 
 ### Safety and Security Requirements Specification
 
@@ -131,9 +113,6 @@ The devices shall use BLE for low-latency, direct device-to-device communication
 HRS-03A — Throat-vibration input
 The primary input shall use a contact microphone, piezoelectric sensor, or similar sensor to detect speech-related throat vibrations. The sensing chain shall include appropriate signal conditioning, biasing, filtering, and input protection for the MCU ADC.
 
-HRS-03B — Facial-motion input (not pursued)
-Facial EMG was considered but is no longer included in planned testing.
-
 HRS-03C — Head-gesture input
 IMU-based head gestures remain a fallback input option rather than a requirement for the primary throat-sensing MVP.
 
@@ -144,7 +123,7 @@ HRS-05 — Power
 Each device shall operate from a rechargeable low-voltage battery.
 
 HRS-06 — Mounting
-The electronics, vibration actuator, and LED shall attach securely and removably to the helmet or helmet strap without affecting helmet fit or normal climbing activity. The throat sensor shall maintain stable skin contact through a safe, removable mount without restricting neck movement. Full helmet integration is a later validation milestone.
+All components shall attach securely and removably to the helmet or helmet strap without affecting helmet fit or normal climbing activity.
 
 ### Software Requirements Specification
 
@@ -194,10 +173,10 @@ SRS-08 — User acknowledgement
 The receiving user shall be able to intentionally acknowledge a received command back to the sender, separately from automatic device delivery receipts. Throat sensing is the preferred acknowledgement input; the specific interaction shall be determined after sensing validation.
 
 SRS-09 — Secure firmware maintenance
-Both devices shall support signed FOTA with firmware-version reporting, image verification, and recovery from an unconfirmed update. Maintenance shall be separate from active climbing communication.
+Both devices shall support signed firmware updates, version reporting, and rollback.
 
 SRS-10 — Fleet management
-Both devices shall support Memfault / nRF Cloud diagnostics through a BLE-connected phone gateway, including coredumps, reboot reasons, battery or power status, Zephyr metrics, and critical command-related metrics. Internet connectivity shall be required only for cloud maintenance.
+Both devices shall report coredumps, reboot reasons, power status, Zephyr metrics, and command metrics to Memfault through a phone gateway.
 
 ## 3.5 Wireless Demo & Secure Firmware Updates
 
