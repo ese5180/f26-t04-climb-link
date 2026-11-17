@@ -14,12 +14,18 @@
 
 ## Concept Development
 
+### Description
+
+Climblink is a hands-free climbing communication system designed to improve communication reliability between climbers and belayers during outdoor roped climbing. Its primary sensing approach captures speech-related throat vibrations through a contact sensor for local recognition of a small command vocabulary.
+
 ### Product Function
 
-Climblink is a hands-free climbing communication system designed to improve communication reliability between climbers and belayers during outdoor roped climbing. The system detects a small set of predefined climbing commands, such as Take, Slack, Stop, and Lower, converts them into digital messages, and wirelessly sends them to the partner.
-The receiver is notified through haptic feedback and LED indication, and can return an acknowledgement so the sender knows the command was received.
-At the current stage, we are evaluating three possible input methods: throat-vibration sensing, facial-motion sensing, and IMU-based head gestures. The final sensing method will be selected based on both user acceptance and engineering performance.
+The system detects a small set of predefined climbing commands, such as Take, Slack, Stop, and Lower, converts them into digital messages, and wirelessly sends them to the partner.
+The receiver is notified through helmet-mounted haptic feedback and LED indication. Device delivery receipts are distinct from intentional acknowledgement by the receiving user. The product shall support user acknowledgement back to the sender; throat sensing is the preferred approach, with the specific interaction to be determined after sensing validation.
+Throat-vibration sensing is the primary approach for initial validation. IMU-based head gestures remain a fallback; facial EMG is no longer planned for testing. The first-stage MVP focuses on a few fixed commands under controlled conditions, with individual calibration if needed. Multi-user generalization, motion robustness, and full helmet integration are deferred to later validation. BLE direct communication is the current MVP baseline; LoRa will be considered as a supplementary option if range or connection-reliability testing shows BLE is insufficient.
 ![image](image/README/image.png)
+
+*Earlier concept illustration showing input alternatives; the current primary route is throat sensing as specified above.*
 
 ### Target Market & Demographics
 
@@ -57,7 +63,7 @@ Oak – provides climbing-specific hands-free voice communication.
 Traditional shouting and rope signals are also common existing solutions.
 
 Differentiator: Climblink does not continuously transmit full voice. Instead, it detects a small number of climbing commands locally and sends them as digital messages through a direct wireless link. The system is designed to be hands-free, screen-free, and to provide haptic/LED feedback with acknowledgement.
-The final input method will be selected after comparing throat-vibration sensing, facial-motion sensing, and head-gesture sensing through stakeholder feedback and first-stage MVP testing.
+The primary input is throat-vibration sensing, intended to reduce reliance on airborne sound. Recognition accuracy and robustness in wind, noise, and movement remain validation goals.
 
 ### Stakeholders
 
@@ -65,7 +71,25 @@ WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ### System-Level Diagrams
 
-![1793599573487](image/README/1793599573487.png)
+```text
+CLIMBER                                          BELAYER
+Throat sensor                                    Throat sensor
+      |                                                |
+AFE + ADC                                        AFE + ADC
+      |                                                |
+XIAO nRF52840 Sense + Zephyr  <-- BLE commands --> XIAO nRF52840 Sense + Zephyr
+Local recognition              + device receipts Local recognition
+      |                                                |
+Helmet vibration + LED                           Helmet vibration + LED
+Rechargeable battery                             Rechargeable battery
+
+Receiving user -- intentional acknowledgement --> Sender
+                 (interaction TBD; throat sensing preferred)
+
+Either device <-- BLE maintenance --> Phone <-- Internet --> Memfault / nRF Cloud
+```
+
+The diagram shows the target throat-sensing architecture. User acknowledgement interaction remains subject to sensing validation. Cloud access is for maintenance; core partner communication operates offline.
 
 ### Safety and Security Requirements Specification
 
@@ -99,19 +123,19 @@ ClimbiLink shall consist of paired wearable devices used by a climber and a bela
 ## Requirements
 
 HRS-01 — Processing platform
-Each device shall use a microcontroller capable of acquiring sensor data, performing local command classification, controlling user feedback, and managing wireless communication.
+Each device shall use a XIAO nRF52840 Sense running Zephyr RTOS to acquire sensor data, perform local command classification, control user feedback, and manage wireless communication.
 
 HRS-02 — Direct wireless communication
-The devices shall support low-latency, direct device-to-device communication without requiring a phone, cellular service, cloud connection, or local network during use.
+The devices shall use BLE for low-latency, direct device-to-device communication without requiring a phone, cellular service, cloud connection, or local network during use. LoRa is a supplementary option only if later range or connection-reliability testing identifies a need.
 
 HRS-03A — Throat-vibration input
-The throat-sensing option shall use a contact microphone, piezoelectric sensor, or similar sensor to detect speech-related throat vibrations.
+The primary input shall use a contact microphone, piezoelectric sensor, or similar sensor to detect speech-related throat vibrations. The sensing chain shall include appropriate signal conditioning, biasing, filtering, and input protection for the MCU ADC.
 
-HRS-03B — Facial-motion input
-The facial-motion option shall use a sensor capable of detecting deliberate jaw, bite, cheek, or lower-face movements.
+HRS-03B — Facial-motion input (not pursued)
+Facial EMG was considered but is no longer included in planned testing.
 
 HRS-03C — Head-gesture input
-The head-gesture option shall use an IMU to detect intentional head movements.
+IMU-based head gestures remain a fallback input option rather than a requirement for the primary throat-sensing MVP.
 
 HRS-04 — User feedback
 Each device shall include a vibration actuator and an LED indicator for command and system-status feedback.
@@ -120,7 +144,7 @@ HRS-05 — Power
 Each device shall operate from a rechargeable low-voltage battery.
 
 HRS-06 — Mounting
-All components shall attach securely and removably to the helmet or helmet strap without affecting helmet fit or normal climbing activity.
+The electronics, vibration actuator, and LED shall attach securely and removably to the helmet or helmet strap without affecting helmet fit or normal climbing activity. The throat sensor shall maintain stable skin contact through a safe, removable mount without restricting neck movement. Full helmet integration is a later validation milestone.
 
 ### Software Requirements Specification
 
@@ -146,7 +170,7 @@ The system shall support the following states:
 ## 3. Software Requirements
 
 SRS-01 — Sensor acquisition
-The software shall collect input data from the selected throat-vibration, facial-motion, or head-gesture sensor.
+The software shall acquire throat-vibration data through the ADC and signal-conditioning chain under Zephyr RTOS. IMU sensing remains a fallback; facial EMG is outside the planned validation scope.
 
 SRS-02 — Command recognition
 The software shall process the selected sensor data and recognize a limited set of predefined climbing commands.
@@ -167,7 +191,13 @@ SRS-07 — Delivery confirmation
 The receiving device shall confirm successful receipt of a command, and the sender shall indicate whether the command was delivered.
 
 SRS-08 — User acknowledgement
-The receiving user shall be able to send an acknowledgement back to the sender.
+The receiving user shall be able to intentionally acknowledge a received command back to the sender, separately from automatic device delivery receipts. Throat sensing is the preferred acknowledgement input; the specific interaction shall be determined after sensing validation.
+
+SRS-09 — Secure firmware maintenance
+Both devices shall support signed FOTA with firmware-version reporting, image verification, and recovery from an unconfirmed update. Maintenance shall be separate from active climbing communication.
+
+SRS-10 — Fleet management
+Both devices shall support Memfault / nRF Cloud diagnostics through a BLE-connected phone gateway, including coredumps, reboot reasons, battery or power status, Zephyr metrics, and critical command-related metrics. Internet connectivity shall be required only for cloud maintenance.
 
 ## 3.5 Wireless Demo & Secure Firmware Updates
 
