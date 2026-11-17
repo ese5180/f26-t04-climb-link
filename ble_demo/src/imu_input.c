@@ -1,4 +1,4 @@
-/* Bench prototype: deliberate wake sequence gates TAKE/SLACK sends. */
+/* Bench prototype: deliberate wake sequence gates four gesture commands. */
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/drivers/gpio.h>
@@ -49,13 +49,15 @@ static void marker_expired(struct k_timer *timer)
 /* 将手势识别进度同步到 D1 波形，并打印尝试的开始、结束、耗时和结果。 */
 static void sync_timings(enum gesture_event event, const char *override)
 {
+    bool command_recognized = event == GESTURE_TAKE || event == GESTURE_SLACK ||
+                              event == GESTURE_LOWER || event == GESTURE_SAFE;
     const char *result=override ? override : event==GESTURE_WAKE ||
-        event==GESTURE_TAKE || event==GESTURE_SLACK ? "recognized" :
+        command_recognized ? "recognized" :
         event==GESTURE_CANCEL ? gesture_input_cancel_reason(&gesture) : "pose_left";
     bool active=gesture.wake_processing || gesture.command_processing;
     bool began=false, ended=false;
     int success_ms=event==GESTURE_WAKE ? 20 :
-        event==GESTURE_TAKE || event==GESTURE_SLACK ? 40 : 0;
+        command_recognized ? 40 : 0;
     int64_t now=k_uptime_get();
     k_spinlock_key_t key=k_spin_lock(&marker_lock);
     if (active && marker.phase==MARKER_IDLE) {
@@ -112,7 +114,7 @@ static void reset_input(void)
     detector = (struct tilt_detector){0};
 }
 
-/* 处理识别结果：打印唤醒或取消信息；TAKE/SLACK 只尝试发送一次并记录结果。 */
+/* 处理识别结果：打印唤醒或取消信息；四种指令只尝试发送一次并记录结果。 */
 static void gesture_event(enum gesture_event event, int64_t now)
 {
     if (event == GESTURE_NONE) { return; }
@@ -120,11 +122,18 @@ static void gesture_event(enum gesture_event event, int64_t now)
         printk("IMU gesture cancelled reason=%s: return neutral and wake again\n", gesture_input_cancel_reason(&gesture)); return;
     }
     if (event == GESTURE_WAKE) {
-        printk("IMU AWAKE t_ms=%lld window=5000ms: head up TAKE, head down SLACK, then return neutral\n", (long long)now);
+        printk("IMU AWAKE t_ms=%lld window=5000ms: up TAKE, down SLACK, +Y left LOWER, -Y right SAFE; hold then return neutral\n", (long long)now);
         return;
     }
+    enum app_command command;
+    switch (event) {
+    case GESTURE_TAKE: command = APP_COMMAND_TAKE; break;
+    case GESTURE_SLACK: command = APP_COMMAND_SLACK; break;
+    case GESTURE_LOWER: command = APP_COMMAND_LOWER; break;
+    case GESTURE_SAFE: command = APP_COMMAND_SAFE; break;
+    default: return;
+    }
     events++;
-    enum app_command command = event == GESTURE_TAKE ? APP_COMMAND_TAKE : APP_COMMAND_SLACK;
     int err = app_send_command(command);
     if (err) {
         send_failures++;
@@ -140,7 +149,7 @@ static void diagnostics(void)
     uint8_t id = 0;
     int err = i2c_is_ready_dt(&imu_bus) ?
               i2c_reg_read_byte_dt(&imu_bus, 0x0f, &id) : -ENODEV;
-    printk("IMU diag build=imu11 bootloader_cmd=1 markers=combined sensor_ready=%u bus_ready=%u gpio_ready=%u/%u init_err=%d id_err=%d WHO_AM_I=0x%02x expected=0x6a\n",
+    printk("IMU diag build=imu12 bootloader_cmd=1 markers=combined sensor_ready=%u bus_ready=%u gpio_ready=%u/%u init_err=%d id_err=%d WHO_AM_I=0x%02x expected=0x6a\n",
            device_is_ready(imu), i2c_is_ready_dt(&imu_bus),
            gpio_is_ready_dt(&sample_pin), gpio_is_ready_dt(&event_pin),
            init_error, err, id);
@@ -171,7 +180,7 @@ void imu_input_init(void)
     enabled = true;
     next_sample = k_uptime_get() + 50;
     reset_input();
-    printk("IMU ready build=imu11 WHO_AM_I=0x%02x poll=20ms -X=head-down; D1=process,gap20ms,success20/40ms\n", id);
+    printk("IMU ready build=imu12 WHO_AM_I=0x%02x poll=20ms -X=head-down +Y=left; D1=process,gap20ms,success20/40ms\n", id);
 }
 
 /* 低功耗时停止读取并关闭加速度计；恢复 104 Hz 后重新等待回正。
@@ -228,8 +237,8 @@ void imu_input_poll(void)
     }
     if (stream && now >= next_log) {
         next_log = now + 200;
-        printk("IMU sample t_ms=%lld x_mg=%d y_mg=%d z_mg=%d latched=%u state=%s paused=%u fx=%d fz=%d nods=%d wake_ms=%d\n",
-               (long long)now, accel[0], accel[1], accel[2], detector.latched, gesture_input_state_name(&gesture), gesture.paused, gesture.filtered_x, gesture.filtered_z, gesture.nods, gesture.wake_ms);
+        printk("IMU sample t_ms=%lld x_mg=%d y_mg=%d z_mg=%d latched=%u state=%s paused=%u fx=%d fy=%d fz=%d nods=%d wake_ms=%d\n",
+               (long long)now, accel[0], accel[1], accel[2], detector.latched, gesture_input_state_name(&gesture), gesture.paused, gesture.filtered_x, gesture.filtered_y, gesture.filtered_z, gesture.nods, gesture.wake_ms);
     }
 }
 

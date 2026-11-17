@@ -1,5 +1,38 @@
 # IMU tilt HIL demonstration
 
+## imu12 side-tilt commands / imu12 左右侧倾指令
+
+After the existing double-nod wake, return to center, then tilt sideways at
+least approximately 30 degrees for 300 ms and return for 120 ms. Raw +Y is
+provisionally designated left (LOWER); raw -Y is right (SAFE). Verify these
+directions on the actual mounting. A side command requires pitch within
+approximately +/-15 degrees; its return requires roll within +/-25 degrees.
+The existing five-second command window includes the hold and return. Side
+commands allow roll up to approximately 60 degrees. Waiting for neutral and
+both strokes of the double nod require roll within approximately +/-20 degrees,
+using Y/Z components. Pitch-command side tolerance remains approximately 35 degrees.
+Diagonal poses meeting both command angles
+are rejected as candidates. Changing to a different command after selection
+cancels the attempt. Brief invalid data resets the continuous command hold.
+
+TAKE/SLACK remain the pitch commands. LOWER/SAFE use existing BLE command values
+4/5 and the same 40 ms D1 command-success suffix. Serial output identifies the
+command and now includes filtered Y (`fy`). STOP has no IMU gesture in this build.
+The idle repeated-cancellation fix and low-power IMU switching are retained.
+Physical direction, recognition, and end-to-end delivery need hardware testing.
+
+双点头唤醒后，先回正，再向一侧倾斜至少约 30 度，保持 300 ms，回正保持
+120 ms 后发送。暂定原始 +Y 为左倾 LOWER，-Y 为右倾 SAFE，实际安装方向需要
+核对。侧倾指令要求前后在约 ±15 度内，回正确认要求左右在约 ±25 度内。
+保持和回正仍需在唤醒后的 5 秒内完成。左右指令允许侧倾至约 60 度；等待回正
+和双点头全过程按 Y/Z 比例限制左右在约 ±20 度内，前后指令侧倾容差仍约 35 度。
+同时达到前后和左右指令角度的斜向姿态不选中指令。
+选定后转向另一种指令会取消；短暂无效数据会重新计算指令连续保持时间。
+
+LOWER/SAFE 使用现有 BLE 指令值 4/5，D1 成功尾脉冲统一为 40 ms。
+串口打印具体指令，并新增滤波后的 Y 值 fy。当前构建保留侧倾取消不刷屏修复
+和低功耗时关闭 IMU 的行为。左右实际方向、识别及两板收发仍需实机测试。
+
 ## imu11 low-power integration / imu11 低功耗整合
 
 The local imu11 build preserves imu10 gesture rules and D0/D1 waveforms.

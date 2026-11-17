@@ -5,13 +5,15 @@
 enum gesture_state { GESTURE_NEUTRAL, GESTURE_SLEEP, GESTURE_NOD_RETURN,
     GESTURE_ARMED, GESTURE_COMMAND_RETURN, GESTURE_COOLDOWN };
 enum gesture_event { GESTURE_NONE, GESTURE_WAKE, GESTURE_TAKE,
-    GESTURE_SLACK, GESTURE_CANCEL };
+    GESTURE_SLACK, GESTURE_LOWER, GESTURE_SAFE, GESTURE_CANCEL };
 enum gesture_cancel_reason { GESTURE_REASON_NONE, GESTURE_REASON_GAP,
     GESTURE_REASON_TIMEOUT, GESTURE_REASON_MOTION, GESTURE_REASON_SIDE,
     GESTURE_REASON_OPPOSITE };
 struct gesture_input {
     enum gesture_state state;
-    int nods, direction;
+    int nods;
+    enum gesture_event selected_command;
+    bool roll_armed;
     bool dwelling, sampled;
     int64_t since, deadline, last_sample;
     bool paused, filtered;
