@@ -87,24 +87,27 @@ WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
 
 ## Overview
 
-ClimbiLink is a supplemental communication aid for outdoor climbing. It shall improve communication between a climber and a belayer without replacing standard verbal commands, partner checks, established belay procedures, or user judgment.
+ClimbLink is a supplemental communication aid for indoor and outdoor roped climbing. It shall support communication between a climber and a belayer without replacing standard verbal commands, partner checks, established belay procedures, or user judgment.
 
 ## Requirements
 
-SEC-01 — Unknown-input handling
-Unrecognized or ambiguous inputs shall not be transmitted as climbing commands.
+**SEC-01 — Unknown-input handling**
+Unrecognized or ambiguous inputs shall not be interpreted or transmitted as predefined climbing commands. Diagnostic text shall remain distinguishable from climbing commands.
 
-SEC-02 — Communication confirmation
-The system shall distinguish between a command being sent, delivered, and acknowledged by the receiving user.
+**SEC-02 — Connection-loss handling**
+Both devices shall provide a clear local indication when the wireless link is unavailable. Commands whose delivery cannot be confirmed shall be marked as unconfirmed and shall not be automatically replayed after reconnection.
 
-SEC-03 — Connection-loss handling
-Both devices shall clearly notify the users when the wireless link is unavailable.
+**SEC-03 — Wearable and mounting safety**
+The device shall not require permanent modification of the helmet, protective lining, or retention straps. Its mounting system and cables shall not obstruct vision, hearing, head movement, rope handling, or other climbing equipment, and shall minimize snagging hazards.
 
-SEC-04 — Wearable safety
-The device shall not permanently modify the helmet or straps and shall not obstruct vision, hearing, head movement, rope handling, or other climbing equipment.
+**SEC-04 — Environmental protection**
+The device and its mounting system shall be designed to tolerate sweat, dust, light rain, and normal climbing movement. These capabilities shall be verified through defined tests before being claimed as product performance.
 
-SEC-05 — Environmental protection
-The device and its mounting system shall tolerate sweat, dust, light rain, and normal outdoor climbing movement.
+**SEC-05 — Secure firmware updates**
+The device shall verify firmware authenticity and integrity before running an update. Invalid or corrupted images shall be rejected, and an unsuccessful trial update shall allow recovery to a previously working firmware version.
+
+**SEC-06 — Power-status indication**
+The system shall notify users of a low-battery condition before communication becomes unavailable. Battery status shall be based on a supported measurement method; USB power detection alone shall not be presented as battery state of charge.
 
 ### Hardware Requirements Specification
 
@@ -313,3 +316,8 @@ BLE timeouts. Git records were consolidated retrospectively on 2026-11-16.
 [Prompts, iteration log, measurements and HIL evidence](ble_demo/validation/hil/README.md).
 This section covers the low-power feature; the separate peripheral-feature
 requirement and Gradescope submission are not claimed complete here.
+
+
+## 3.8 All-inclusive BOM & Cost Model spreadsheet
+
+https://docs.google.com/spreadsheets/d/1uL1EYojyInkJpwaF6f5ajCM8QIT0isW9/edit?gid=754368783#gid=754368783
