@@ -17,11 +17,12 @@ static void reset(void)
 }
 static void wake(void)
 {
+    int previous_wakes=counts[GESTURE_WAKE];
     pose(0,0,1000,240);
     pose(500,0,866,260); pose(0,0,1000,260);
-    assert(counts[GESTURE_WAKE]==0);
+    assert(counts[GESTURE_WAKE]==previous_wakes);
     pose(500,0,866,260); pose(0,0,1000,260);
-    assert(counts[GESTURE_WAKE]==1);
+    assert(counts[GESTURE_WAKE]==previous_wakes+1);
     assert(g.state==GESTURE_ARMED);
     assert(!g.wake_processing && !g.command_processing);
 }
@@ -127,5 +128,19 @@ int main(void)
     while (now<=deadline) { pose(0,0,1000,20); }
     assert(counts[GESTURE_CANCEL]==1 && counts[GESTURE_WAKE]==0);
     assert(!g.wake_processing && !g.command_processing);
+    /* An idle, tilted board waits quietly for neutral, even over many seconds. */
+    reset(); pose(0,600,800,5000);
+    assert(g.state==GESTURE_NEUTRAL && g.paused);
+    assert(counts[GESTURE_CANCEL]==0);
+    pose(1800,0,2400,2000);
+    assert(counts[GESTURE_CANCEL]==0);
+    /* Active recognition cancels once; persistent bad pose must not repeat it. */
+    reset(); wake(); pose(0,600,800,5000);
+    assert(g.state==GESTURE_NEUTRAL && counts[GESTURE_CANCEL]==1);
+    pose(1800,0,2400,2000);
+    assert(counts[GESTURE_CANCEL]==1);
+    /* Returning neutral re-arms recognition and permits a later cancellation. */
+    wake(); pose(1800,0,2400,5000);
+    assert(g.state==GESTURE_NEUTRAL && counts[GESTURE_CANCEL]==2);
     return 0;
 }

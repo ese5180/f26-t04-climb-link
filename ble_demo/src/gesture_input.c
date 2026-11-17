@@ -95,7 +95,9 @@ enum gesture_event gesture_input_update(struct gesture_input *g,
         g->wake_previous=false;
         g->filtered=false;
         if (!g->paused) { g->paused=true; g->invalid_since=now; }
-        if (now-g->invalid_since>=400) {
+        /* 已在等待回正时持续保留暂停状态，避免每隔 400 ms 重复取消和刷屏。
+         * 回正仍需通过下方连续 200 ms 的检查，才能重新开始识别。 */
+        if (g->state != GESTURE_NEUTRAL && now-g->invalid_since>=400) {
             return cancel(g, valid ? GESTURE_REASON_SIDE : GESTURE_REASON_MOTION);
         }
         return GESTURE_NONE;
