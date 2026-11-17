@@ -31,29 +31,39 @@ Throat-vibration sensing is the primary approach for initial validation. IMU-bas
 
 ### 1. Who will be using your product?
 
-The primary users are outdoor roped climbers who regularly climb with a partner, especially those participating in lead, trad, single-pitch, and multi-pitch climbing.
-Climbers and belayers can use Climblink to exchange important commands when normal voice communication becomes unreliable because of wind, distance, terrain, or environmental noise.
+The primary users are indoor and outdoor climbers participating in any form of roped climbing that involves a climber and a belayer, including top-rope, sport lead, traditional, single-pitch, and multi-pitch climbing.
+
+ClimbLink is designed to help climbers and belayers exchange predefined commands when voice communication becomes unreliable because of noise, wind, distance, or terrain. LED and vibration feedback provide an alternative to listening for spoken replies.
 
 ### 2. Who will be purchasing your product?
 
-The primary customers are individual climbers or climbing partners who regularly participate in outdoor roped climbing.
-Secondary customers may include climbing instructors, guides, outdoor clubs, and training organizations.
-The expected business model is a one-time hardware purchase for a pair of devices.
+The primary customers are individual climbers and climbing partners who regularly participate in indoor or outdoor roped climbing and want a clearer, hands-free way to communicate. The product is intended for partners who experience difficulty hearing or confirming commands because of noise, wind, distance, or terrain.
+
+
+Secondary customers may include climbing instructors, professional guides, climbing gyms, outdoor clubs, and training organizations. These customers could purchase multiple kits for lessons, guided climbs, equipment lending, or group activities.
+
+Our proposed business model is a one-time purchase of a two-device kit, with no customer subscription. Each kit provides communication between a climber and a belayer, with cloud-based firmware updates and diagnostics funded by the company.
 
 ### 3. Where in the world would you deploy your product?
 
-The initial target market is the United States, focusing on outdoor climbing communities where roped climbing is common.
-Future expansion could include Canada, Europe, and other regions with established outdoor climbing communities.
+The initial target market is the United States, covering both indoor climbing gyms and outdoor climbing communities.
+
+
+Future expansion could include Canada, Europe, and other regions with established roped-climbing communities.
 
 ### 4. How large is the market you're targeting?
 
-The initial target market is U.S. outdoor roped climbers who regularly climb with a belayer or climbing partner.
-Because public datasets do not clearly separate outdoor roped climbers from the overall climbing population, we plan to estimate the serviceable market using climbing participation data together with stakeholder interviews.
+According to Access Fund, citing a 2024 Outdoor Industry Association study, approximately 1.6 million people in the United States climb more than 13 times per year. We use this population as the broad basis for our estimated Total Addressable Market (TAM).
+
+The CWA’s 2026 Indoor Climber Survey collected responses from more than 5,000 indoor climbers across the United States and Canada. Based on its breakdown of participation in roped climbing, bouldering, or both, approximately 83% of respondents participated in roped climbing. We use this proportion as a reference for our market model. Because our target market also includes outdoor climbers, we adopt a lower planning assumption of 70%, rather than applying the indoor survey proportion directly. Applying this assumption to 1.6 million regular U.S. climbers gives us an estimated Serviceable Available Market (SAM) of 1.12 million potential users.
 
 ### 5. How much of that market do you expect to capture?
 
-We have not yet finalized a market-capture estimate because we are still validating how many climbers experience communication problems frequently enough to purchase a dedicated solution.
-Stakeholder interviews will be used to estimate willingness to use, willingness to pay, and the percentage of climbers who consider this problem significant enough to justify purchasing the product.
+Our first-year Serviceable Obtainable Market (SOM) target is 5% of our estimated SAM, equivalent to approximately 56,000 users. Assuming one two-device kit serves two users, this translates to a first-year sales target of 28,000 kits.
+
+This is an initial business target, not confirmed demand. Stakeholder interviews and product testing will help validate willingness to use, willingness to pay, and achievable sales.
+
+In subsequent years, we plan to increase marketing efforts, expand partnerships with climbing gyms, guides, and outdoor retailers, and broaden our distribution channels. As demand is validated and production capacity grows, we aim to scale sales across the United States and explore expansion into Canada and Europe.
 
 ### 6. What competitors are already in the space?
 
