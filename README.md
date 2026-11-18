@@ -103,7 +103,7 @@ Climbing already requires investment in equipment, and communication between two
 
 ### System-Level Diagrams
 
-![1793599573487](image/README/1793599573487.png)
+![1794970560885](image/README/1794970560885.png)
 
 ### Safety and Security Requirements Specification
 
