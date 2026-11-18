@@ -79,13 +79,13 @@ ClimbLink’s primary stakeholders are climbers and belayers participating in in
 
 This chart summarizes several key metrics.
 
-| Topic                                                               | Illustrative Responses |
-| ------------------------------------------------------------------- | ---------------------: |
-| Have climbed with a belayer                                         |                   9/10 |
-| Have experienced communication problems while climbing              |                   7/10 |
-| Are dissatisfied with current communication approaches or equipment |                   6/10 |
-| Would pay more than US$100 per device                               |                   1/10 |
-| Want hands-free communication                                       |                  10/10 |
+| Topic                                                               | Responses |
+| ------------------------------------------------------------------- | --------: |
+| Have climbed with a belayer                                         |      9/10 |
+| Have experienced communication problems while climbing              |      7/10 |
+| Are dissatisfied with current communication approaches or equipment |      6/10 |
+| Would pay more than US$100 per device                               |      1/10 |
+| Want hands-free communication                                       |     10/10 |
 
 Based on the stakeholder interviews, we identified 4 main needs among climbing enthusiasts.
 
