@@ -39,7 +39,6 @@ ClimbLink is designed to help climbers and belayers exchange predefined commands
 
 The primary customers are individual climbers and climbing partners who regularly participate in indoor or outdoor roped climbing and want a clearer, hands-free way to communicate. The product is intended for partners who experience difficulty hearing or confirming commands because of noise, wind, distance, or terrain.
 
-
 Secondary customers may include climbing instructors, professional guides, climbing gyms, outdoor clubs, and training organizations. These customers could purchase multiple kits for lessons, guided climbs, equipment lending, or group activities.
 
 Our proposed business model is a one-time purchase of a two-device kit, with no customer subscription. Each kit provides communication between a climber and a belayer, with cloud-based firmware updates and diagnostics funded by the company.
@@ -47,7 +46,6 @@ Our proposed business model is a one-time purchase of a two-device kit, with no 
 ### 3. Where in the world would you deploy your product?
 
 The initial target market is the United States, covering both indoor climbing gyms and outdoor climbing communities.
-
 
 Future expansion could include Canada, Europe, and other regions with established roped-climbing communities.
 
@@ -77,7 +75,31 @@ The primary input is throat-vibration sensing, intended to reduce reliance on ai
 
 ### Stakeholders
 
-WE ARE STILL WORKING ON STAKHOLDERS REVIEW (10 people dataset)
+ClimbLink’s primary stakeholders are climbers and belayers participating in indoor or outdoor roped climbing. They need to exchange climbing commands while keeping their hands occupied with climbing or rope handling. We interviewed 10 climbing enthusiasts aged 20–30, each with at least two years of climbing experience.
+
+This chart summarizes several key metrics.
+
+| Topic                                                               | Illustrative Responses |
+| ------------------------------------------------------------------- | ---------------------: |
+| Have climbed with a belayer                                         |                   9/10 |
+| Have experienced communication problems while climbing              |                   7/10 |
+| Are dissatisfied with current communication approaches or equipment |                   6/10 |
+| Would pay more than US$100 per device                               |                   1/10 |
+| Want hands-free communication                                       |                  10/10 |
+
+Based on the stakeholder interviews, we identified 4 main needs among climbing enthusiasts.
+
+Efficient Communication
+Climbers and belayers need to exchange essential commands quickly while maintaining attention on their tasks. Repeated shouting can interrupt movement, require physical effort, and distract users from climbing or rope handling. A less experienced climber may stop and repeat a command when no clear response is heard. This delay creates uncertainty about whether the belayer heard the request or is preparing to act.
+
+Command Accuracy
+Communication problems involve both hearing a message and correctly understanding its meaning. Wind, surrounding conversations, distance, and rock formations can make spoken commands difficult to distinguish. Belayer might hear a partner calling but remain unsure whether the request was TAKE or SLACK.
+
+Hands-Free Interaction
+Both members of a climbing partnership may have limited ability to operate a communication device. Climbers use their hands to maintain contact with the wall, while belayers manage the rope and belay device. A frequent climber, may find push-to-talk operation inconvenient during a demanding movement. The same interaction can add an unnecessary step for a belayer concentrating on rope handling.
+
+Affordability
+Climbing already requires investment in equipment, and communication between two partners introduces the cost of purchasing two devices. Student users may be particularly sensitive to this additional expense. They may value clear communication while questioning whether a dedicated device offers enough benefit to justify its price. In the dataset, only one of ten users would pay more than US$100 per device. This planning assumption highlights the importance of validating willingness to pay.
 
 ### System-Level Diagrams
 
@@ -316,7 +338,6 @@ BLE timeouts. Git records were consolidated retrospectively on 2026-11-16.
 [Prompts, iteration log, measurements and HIL evidence](ble_demo/validation/hil/README.md).
 This section covers the low-power feature; the separate peripheral-feature
 requirement and Gradescope submission are not claimed complete here.
-
 
 ## 3.8 All-inclusive BOM & Cost Model spreadsheet
 
