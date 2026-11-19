@@ -1,0 +1,5 @@
+/ {
+    chosen { zephyr,console = &board_cdc_acm_uart; };
+};
+&adc { status = "okay"; };
+&board_cdc_acm_uart { hw-flow-control; };

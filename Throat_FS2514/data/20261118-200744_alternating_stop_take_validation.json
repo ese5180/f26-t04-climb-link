@@ -1,0 +1,8 @@
+{
+  "label": "alternating_stop_take_validation",
+  "samples": 235456,
+  "missed_samples": 4594,
+  "nominal_rate_Hz": 8000,
+  "duration_s": 30.006125,
+  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
+}

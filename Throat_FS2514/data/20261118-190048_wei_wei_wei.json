@@ -1,0 +1,8 @@
+{
+  "label": "wei_wei_wei",
+  "samples": 40448,
+  "missed_samples": 517,
+  "nominal_rate_Hz": 4096,
+  "duration_s": 10.0009765625,
+  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
+}

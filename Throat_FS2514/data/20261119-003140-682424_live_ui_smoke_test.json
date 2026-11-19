@@ -1,0 +1,8 @@
+{
+  "samples": 7936,
+  "nominal_rate_Hz": 8000,
+  "missed_samples": 155,
+  "duration_s": 1.01125,
+  "signal": "MCP6002 output via XIAO D0/A0",
+  "voltage_scale": "nominal 3.6 V / 4096 counts; CSV contains unfiltered samples"
+}
