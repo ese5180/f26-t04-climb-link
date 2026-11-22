@@ -1,0 +1,8 @@
+{
+  "label": "check_8000_batch",
+  "samples": 11904,
+  "missed_samples": 4145,
+  "nominal_rate_Hz": 8000,
+  "duration_s": 2.006,
+  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
+}

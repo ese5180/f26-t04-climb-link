@@ -1,0 +1,321 @@
+{
+  "mixed_pairs": [
+    [
+      "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+      0.8145772375871201,
+      0.09436036440762541
+    ],
+    [
+      "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+      0.8274235667500374,
+      0.10006353736648177
+    ],
+    [
+      "WATCH ME",
+      0.8372163233694387,
+      0.1194000233312712
+    ]
+  ],
+  "fixed_window_stress": [
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-182921-711757.csv",
+      "words": [
+        "STOP",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7738702723844402,
+        0.014359296196065019
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-183236-944368.csv",
+      "words": [
+        "LOWER",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8103073222909265,
+        0.03560456511219101
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-183503-513009.csv",
+      "words": [
+        "LOWER",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7750437488979682,
+        -0.015205271429862721
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-183608-452259.csv",
+      "words": [
+        "LOWER",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8129714344431559,
+        0.0488474231735152
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-183811-737466.csv",
+      "words": [
+        "STOP",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7878375393943559,
+        0.008561418553135636
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-183820-753050.csv",
+      "words": [
+        "STOP",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7567838535903744,
+        0.08882880793066672
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-184902-167589.csv",
+      "words": [
+        "STOP",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7938500795828425,
+        0.07937603192811238
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-184902-167589.csv",
+      "words": [
+        "STOP",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7590746853089397,
+        -0.007604007583084549
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-184912-012364.csv",
+      "words": [
+        "LOWER",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8088900546211364,
+        0.06094832370001391
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-185230-419706.csv",
+      "words": [
+        "STOP",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.754551931649414,
+        -0.036020277572373915
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-185230-419706.csv",
+      "words": [
+        "LOWER",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8351504491113779,
+        0.03230057459923663
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-185239-548253.csv",
+      "words": [
+        "TAKE",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7955429955780475,
+        0.1106764086198051
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-190232-217001.csv",
+      "words": [
+        "STOP",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7718839760194618,
+        0.1012036688840513
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-190241-876913.csv",
+      "words": [
+        "LOWER",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7654932330234309,
+        -0.00871973625230249
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\waveform-20261119-190253-423589.csv",
+      "words": [
+        "STOP",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.745949200006388,
+        0.1009946132867584
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\stop-take-rebuild\\20261119-200828-STOP-fec2f103.npz",
+      "words": [
+        "STOP",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7950607081841421,
+        0.04932943098833564
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\stop-take-rebuild\\20261119-200828-STOP-fec2f103.npz",
+      "words": [
+        "STOP",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8116544595131372,
+        0.053465373530207305
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\stop-take-rebuild\\20261119-200828-STOP-fec2f103.npz",
+      "words": [
+        "TAKE",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8239627223170909,
+        0.08188899642519387
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\stop-take-rebuild\\20261119-200828-STOP-fec2f103.npz",
+      "words": [
+        "TAKE",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7254618327091934,
+        -0.04059208227561839
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\stop-take-rebuild\\20261119-200828-STOP-fec2f103.npz",
+      "words": [
+        "LOWER",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.8350585429597233,
+        -0.004736074423650649
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\fresh-stop-take\\20261119-202015-STOP-cb137622.npz",
+      "words": [
+        "STOP",
+        "STOP"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7501291542378652,
+        0.13242178052038134
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\fresh-stop-take\\20261119-202015-STOP-cb137622.npz",
+      "words": [
+        "STOP",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7788373253369798,
+        0.14875311673870117
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\fresh-stop-take\\20261119-202015-STOP-cb137622.npz",
+      "words": [
+        "TAKE",
+        "TAKE"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7225523718479505,
+        0.019478570852015098
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\fresh-stop-take\\20261119-202015-STOP-cb137622.npz",
+      "words": [
+        "TAKE",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7657108937721379,
+        0.01035974065051215
+      ]
+    },
+    {
+      "file": "throat_v1\\sessions\\fresh-stop-take\\20261119-202015-STOP-cb137622.npz",
+      "words": [
+        "LOWER",
+        "LOWER"
+      ],
+      "result": [
+        "\u5176\u4ed6 / \u4e0d\u786e\u5b9a",
+        0.7940668817495233,
+        0.013772665306691634
+      ]
+    }
+  ]
+}

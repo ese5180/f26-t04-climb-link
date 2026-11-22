@@ -1,0 +1,20 @@
+{
+  "quiet_baseline": {
+    "source": "Throat_FS2514/data/20261118-185913_quiet_baseline.csv",
+    "mean_V": 1.6421638864975394,
+    "min_V": 1.57939453125,
+    "max_V": 1.7085937500000001,
+    "window_rms_mV_median": 20.003073152251574,
+    "window_rms_mV_p90": 23.504048170273638,
+    "window_rms_mV_max": 27.818258035676756
+  },
+  "wei_wei_wei": {
+    "source": "Throat_FS2514/data/20261118-190048_wei_wei_wei.csv",
+    "mean_V": 1.4616790892202645,
+    "min_V": 0.56953125,
+    "max_V": 1.79384765625,
+    "window_rms_mV_median": 18.120615557646143,
+    "window_rms_mV_p90": 47.59918404193724,
+    "window_rms_mV_max": 285.5608849886322
+  }
+}

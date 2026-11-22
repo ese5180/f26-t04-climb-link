@@ -1,0 +1,5 @@
+Synthetic signal LOWER LOWER {'LOWER': 0.9999847939553697, 'STOP': 0.0013165355310271031}
+Synthetic signal STOP STOP {'LOWER': 0.0009131489253126281, 'STOP': 0.9986917252609586}
+Unlabeled Windows ADC capture: 没有分出一个清晰的词。先安静，看到提示后只说一次
+COM15 TS14 samples 2304 missing 1469785 mean V 1.634368133544922
+After stream warm-up: samples 23552 missing 456 loss_pct 1.8993668777074313 mean_V 1.6680919647216796

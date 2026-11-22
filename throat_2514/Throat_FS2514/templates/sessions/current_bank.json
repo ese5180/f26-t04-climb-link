@@ -1,0 +1,8 @@
+{
+  "matching_algorithm": "lower_v1_dtw160_spectral_65_35",
+  "template_folders": [
+    "/Users/caoyuyue/Desktop/esse518/ESE5180_IoT_venture_T04_Deepsick/Throat_FS2514/templates/sessions/20261119-030353-232397000"
+  ],
+  "aggregation": "single original v1 matcher",
+  "ready": true
+}

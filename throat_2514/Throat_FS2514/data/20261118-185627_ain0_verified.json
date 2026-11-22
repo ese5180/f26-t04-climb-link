@@ -1,0 +1,8 @@
+{
+  "label": "ain0_verified",
+  "samples": 8128,
+  "missed_samples": 91,
+  "nominal_rate_Hz": 4096,
+  "duration_s": 2.00634765625,
+  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
+}

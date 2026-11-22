@@ -1,0 +1,10 @@
+{
+  "name": "LOWER personal blue waveform template",
+  "source_trial": 2,
+  "source_recording": "/Users/caoyuyue/Desktop/esse518/ESE5180_IoT_venture_T04_Deepsick/Throat_FS2514/data/20261119-011056_lower_8000_20s.csv",
+  "typical_duration_s": 0.7046250000000001,
+  "processing": "real medoid trial recentered to 1.65 V and scaled to median p95 amplitude; time scaled to median duration; NOT a phase-averaged raw waveform",
+  "csv": "lower_blue_waveform.csv",
+  "npz": "lower_blue_template.npz",
+  "status": "Representative waveform selected from six repetitions; matching tolerance not yet validated"
+}

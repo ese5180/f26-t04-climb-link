@@ -1,0 +1,9 @@
+C:\Users\13657\Documents\ChatGPT\ESE5180\throat-review\Throat_FS2514\data\20261119-174330_windows_baseline.csv
+{
+  "label": "windows_baseline",
+  "samples": 39296,
+  "missed_samples": 765,
+  "nominal_rate_Hz": 8000,
+  "duration_s": 5.0075,
+  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
+}
