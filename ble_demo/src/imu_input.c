@@ -49,15 +49,20 @@ static void marker_expired(struct k_timer *timer)
 /* 将手势识别进度同步到 D1 波形，并打印尝试的开始、结束、耗时和结果。 */
 static void sync_timings(enum gesture_event event, const char *override)
 {
-    bool command_recognized = event == GESTURE_TAKE || event == GESTURE_SLACK ||
-                              event == GESTURE_LOWER || event == GESTURE_SAFE;
-    const char *result=override ? override : event==GESTURE_WAKE ||
-        command_recognized ? "recognized" :
+    /* 成功尾脉冲编码：唤醒 10、TAKE 20、SLACK 30、LOWER 40、SAFE 50 ms。 */
+    int success_ms = 0;
+    switch (event) {
+    case GESTURE_WAKE: success_ms = 10; break;
+    case GESTURE_TAKE: success_ms = 20; break;
+    case GESTURE_SLACK: success_ms = 30; break;
+    case GESTURE_LOWER: success_ms = 40; break;
+    case GESTURE_SAFE: success_ms = 50; break;
+    default: break;
+    }
+    const char *result=override ? override : success_ms ? "recognized" :
         event==GESTURE_CANCEL ? gesture_input_cancel_reason(&gesture) : "pose_left";
     bool active=gesture.wake_processing || gesture.command_processing;
     bool began=false, ended=false;
-    int success_ms=event==GESTURE_WAKE ? 20 :
-        command_recognized ? 40 : 0;
     int64_t now=k_uptime_get();
     k_spinlock_key_t key=k_spin_lock(&marker_lock);
     if (active && marker.phase==MARKER_IDLE) {
@@ -149,7 +154,7 @@ static void diagnostics(void)
     uint8_t id = 0;
     int err = i2c_is_ready_dt(&imu_bus) ?
               i2c_reg_read_byte_dt(&imu_bus, 0x0f, &id) : -ENODEV;
-    printk("IMU diag build=imu12 bootloader_cmd=1 markers=combined sensor_ready=%u bus_ready=%u gpio_ready=%u/%u init_err=%d id_err=%d WHO_AM_I=0x%02x expected=0x6a\n",
+    printk("IMU diag build=imu13 bootloader_cmd=1 markers=coded sensor_ready=%u bus_ready=%u gpio_ready=%u/%u init_err=%d id_err=%d WHO_AM_I=0x%02x expected=0x6a\n",
            device_is_ready(imu), i2c_is_ready_dt(&imu_bus),
            gpio_is_ready_dt(&sample_pin), gpio_is_ready_dt(&event_pin),
            init_error, err, id);
@@ -180,7 +185,7 @@ void imu_input_init(void)
     enabled = true;
     next_sample = k_uptime_get() + 50;
     reset_input();
-    printk("IMU ready build=imu12 WHO_AM_I=0x%02x poll=20ms -X=head-down +Y=left; D1=process,gap20ms,success20/40ms\n", id);
+    printk("IMU ready build=imu13 WHO_AM_I=0x%02x poll=20ms -X=head-down +Y=left; D1=process,gap20ms,wake10/TAKE20/SLACK30/LOWER40/SAFE50ms\n", id);
 }
 
 /* 低功耗时停止读取并关闭加速度计；恢复 104 Hz 后重新等待回正。

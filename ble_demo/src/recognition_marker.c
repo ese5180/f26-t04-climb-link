@@ -9,7 +9,7 @@ int recognition_marker_end(struct recognition_marker *m, int success_ms)
 {
     if (m->phase!=MARKER_PROCESS) { return 0; }
     m->high=false;
-    if (success_ms==20 || success_ms==40) {
+    if (success_ms >= 10 && success_ms <= 50 && success_ms % 10 == 0) {
         m->phase=MARKER_GAP; m->tail_ms=success_ms;
         return 20;
     }

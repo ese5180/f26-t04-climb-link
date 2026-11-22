@@ -1,5 +1,31 @@
 # IMU tilt HIL demonstration
 
+## imu13 command-coded suffixes / imu13 指令尾脉冲编码
+
+D1 retains the process-duration high pulse, followed on local recognition
+success by a 20 ms low gap and one high suffix. Suffix widths are WAKE=10 ms,
+TAKE=20 ms, SLACK=30 ms, LOWER=40 ms, SAFE=50 ms. Rejected/cancelled attempts
+have no success suffix. The 100 ms framing guard and recognition rules are
+retained. Command suffixes describe local recognition, including when BLE
+transmission fails. D0 still marks sensor reads.
+
+Use `hil/logic_hil.py --layout coded` (the new default) for imu13 captures.
+Use `--layout combined` explicitly for imu10-12 data. These layouts overlap
+in pulse width and cannot be inferred reliably from the waveform alone.
+The coded decoder accepts a 15-25 ms low gap and suffixes within +/-3 ms of
+the nominal values. Reports identify individual commands and their process
+durations. The coded firmware requires hardware pulse-width validation.
+
+D1 第一段高电平仍记录识别过程。成功后低电平间隔 20 ms，再输出对应尾脉冲：
+唤醒 10 ms、TAKE 20 ms、SLACK 30 ms、LOWER 40 ms、SAFE 50 ms。
+失败或取消不追加成功尾脉冲，帧后仍保留 100 ms 保护。指令尾脉冲表示本地
+识别成功，BLE 发送失败时也会输出。D0 仍标记读取操作。
+
+imu13 使用新的默认 `--layout coded`；imu10-12 历史数据须明确指定
+`--layout combined`。两版脉宽有重叠，不能仅靠波形自动判断版本。
+新解码接受 15-25 ms 间隔、标称尾脉宽 ±3 ms，并报告具体指令和识别过程耗时。
+新固件尾脉宽仍需实机测量验证。
+
 ## imu12 side-tilt commands / imu12 左右侧倾指令
 
 After the existing double-nod wake, return to center, then tilt sideways at

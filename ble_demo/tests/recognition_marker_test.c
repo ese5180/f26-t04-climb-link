@@ -18,7 +18,7 @@ static void success(int width)
 }
 int main(void)
 {
-    success(20); success(40);
+    success(10); success(20); success(30); success(40); success(50);
     struct recognition_marker m={0};
     assert(recognition_marker_begin(&m));
     assert(recognition_marker_end(&m,0)==100 && !m.high);
@@ -34,5 +34,8 @@ int main(void)
     assert(recognition_marker_expire(&m)==0 && !m.high);
     assert(recognition_marker_begin(&m));
     assert(recognition_marker_end(&m,99)==100 && !m.high); /* Unknown success code rejected. */
+    assert(recognition_marker_expire(&m)==0);
+    assert(recognition_marker_begin(&m));
+    assert(recognition_marker_end(&m,15)==100 && !m.high);
     return 0;
 }
