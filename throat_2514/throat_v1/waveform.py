@@ -43,7 +43,7 @@ def classify(scores, duration, durations):
 
 
 class Waveform:
-    def __init__(self, root):
+    def __init__(self, root, *, bank=None, durations=None):
         self.root = root
         root.title("ClimbLink · 实时原始波形")
         self.blocks = deque(maxlen=640)
@@ -58,8 +58,8 @@ class Waveform:
         self.result = tk.StringVar(value="上一次识别：等待发声")
         self.detail = tk.StringVar()
         try:
-            self.durations = {}
-            self.bank = reference_bank(durations=self.durations)
+            self.durations = {} if durations is None else durations
+            self.bank = reference_bank(durations=self.durations) if bank is None else bank
         except (OSError, ValueError, KeyError) as exc:
             self.bank = {}
             self.result.set("识别模板不可用")
@@ -144,7 +144,7 @@ class Waveform:
         c = self.plot
         c.delete("all")
         width, height = max(80, c.winfo_width()-75), max(60, c.winfo_height()-46)
-        lo, hi = min(1.4, volts.min()), max(1.9, volts.max())
+        lo, hi = 1.4, 1.9  # Fixed voltage axis, matching the original live viewer.
         def y(v):
             return 10 + height * (hi - v) / (hi - lo)
         for start, end in intervals:
