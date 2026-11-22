@@ -2,10 +2,61 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
-from logic_hil import analyze, read_edges, decode_combined
+from logic_hil import analyze, read_edges, decode_combined, save_report
 
 
 class TimingTests(unittest.TestCase):
+    def test_coded_suffixes_identify_all_commands(self):
+        pulses = []
+        for index, width in enumerate((10, 20, 30, 40, 50)):
+            pulses += [{"start_s": index + .1, "width_ms": 200},
+                       {"start_s": index + .32, "width_ms": width + .03}]
+        decoded = decode_combined(pulses, 5., "coded")
+        self.assertEqual([p["command"] for p in decoded],
+                         [None, "TAKE", "SLACK", "LOWER", "SAFE"])
+        self.assertEqual(decoded[0]["kind"], "wake_recognized")
+        self.assertTrue(all(p["outcome"] == "recognized" for p in decoded))
+        self.assertTrue(all(p["width_ms"] == 200 for p in decoded))
+
+    def test_coded_rejects_unknown_width_and_waits_for_longest_suffix(self):
+        for width in (5, 15, 25, 35, 45, 55):
+            pulses = [{"start_s": .1, "width_ms": 200},
+                      {"start_s": .32, "width_ms": width}]
+            decoded = decode_combined(pulses, 1., "coded")
+            self.assertTrue(all(p["kind"] == "attempt_unknown" for p in decoded))
+        decoded = decode_combined([{"start_s": .1, "width_ms": 200}], .37, "coded")
+        self.assertEqual(decoded[0]["outcome"], "capture_ended_before_suffix_check")
+        decoded = decode_combined([{"start_s": .1, "width_ms": 200}], .4, "coded")
+        self.assertEqual(decoded[0]["outcome"], "no_success_suffix")
+
+    def test_coded_gap_and_legacy_layout_selection(self):
+        for gap_ms in (10, 30):
+            decoded = decode_combined([{"start_s": .1, "width_ms": 200},
+                                       {"start_s": .3 + gap_ms / 1000, "width_ms": 10}],
+                                      1., "coded")
+            self.assertTrue(all(p["kind"] == "attempt_unknown" for p in decoded))
+        pulses = [{"start_s": .1, "width_ms": 200}, {"start_s": .32, "width_ms": 20}]
+        self.assertEqual(decode_combined(pulses, 1.)[0]["kind"], "wake_recognized")
+        self.assertEqual(decode_combined(pulses, 1., "coded")[0]["command"], "TAKE")
+
+    def test_coded_report_counts_and_markdown(self):
+        rows = [(0, 0, 0)]
+        for index, width in enumerate((10, 20, 30, 40, 50)):
+            rows += [(index + .1, 0, 1), (index + .3, 0, 0),
+                     (index + .32, 0, 1), (index + .32 + width / 1000, 0, 0)]
+        rows.append((5., 0, 0))
+        self.write(rows)
+        report = analyze(self.path, marker_layout="coded")
+        self.assertEqual(report["wake_candidates"], 1)
+        self.assertEqual(report["command_candidates"], 4)
+        self.assertEqual(report["recognized_commands"],
+                         {"TAKE": 1, "SLACK": 1, "LOWER": 1, "SAFE": 1})
+        self.assertEqual(report["command_process_ms"]["count"], 4)
+        save_report(report, self.temp.name)
+        markdown = (Path(self.temp.name) / "report.md").read_text(encoding="utf-8")
+        self.assertIn("| SAFE | 1 |", markdown)
+        self.assertIn("| LOWER |", markdown)
+
     def test_combined_success_suffixes_and_failure(self):
         pulses=[{"start_s":.1,"width_ms":900}, {"start_s":1.02,"width_ms":20},
                 {"start_s":2.,"width_ms":600}, {"start_s":2.62,"width_ms":40},

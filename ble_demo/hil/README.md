@@ -1,8 +1,29 @@
 # Logic 2 自动采集与 GPIO 时序分析
 
-## imu10 默认合并布局
+## imu13 默认指令编码布局
 
-最新默认布局为 `--layout combined`，只录制通道0→D0、通道1→D1，另接GND。
+新固件使用 `--layout coded`（脚本默认），接线仍为通道 0→D0、通道 1→D1、GND。
+D1 为识别过程高电平，成功后低电平间隔 20 ms，再追加以下高电平尾码：
+
+| 尾脉宽 | 本地识别结果 |
+|---|---|
+| 10 ms | 唤醒 |
+| 20 ms | TAKE |
+| 30 ms | SLACK |
+| 40 ms | LOWER |
+| 50 ms | SAFE |
+
+解码容差为标称尾脉宽 ±3 ms，低电平间隔允许 15-25 ms。报告列出各指令次数
+和每次过程耗时。失败不追加尾码，BLE 发送失败仍可能有本地成功尾码。
+旧 imu10-12 须显式指定 `--layout combined`；新旧编码的 20/40 ms 含义不同。
+
+```powershell
+D:\ncs\tmp\climblink-hil-venv\Scripts\python.exe .\ble_demo\hil\logic_hil.py capture --launch --seconds 30 --serial-port COM32 --layout coded --output .\ble_demo\hil\runs\coded-001
+```
+
+## imu10-12 历史合并布局
+
+imu10-12 使用 `--layout combined`，只录制通道0→D0、通道1→D1，另接GND。
 D1 第一段高电平是识别尝试过程；间隔20 ms后，尾随20 ms表示唤醒成功，
 尾随40 ms表示本机指令识别成功。失败不追加尾脉冲，固定尾码不计入识别耗时。
 解码接受15–25 ms低间隔、16–24 ms唤醒尾码、36–44 ms指令尾码；

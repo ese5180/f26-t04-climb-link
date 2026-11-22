@@ -68,22 +68,41 @@ def read_edges(path, channels):
     return result
 
 
-def decode_combined(pulses, capture_end):
+def decode_combined(pulses, capture_end, layout="combined"):
+    # The same 20 ms frame gap is used by both firmware generations.
+    # Select the layout explicitly: a 20 ms suffix has different meanings.
+    if layout == "coded":
+        codes = {10: ("wake_recognized", None),
+                 20: ("command_recognized", "TAKE"),
+                 30: ("command_recognized", "SLACK"),
+                 40: ("command_recognized", "LOWER"),
+                 50: ("command_recognized", "SAFE")}
+        tolerance = 3
+        suffix_check_seconds = .080
+    elif layout == "combined":
+        codes = {20: ("wake_recognized", None), 40: ("command_recognized", None)}
+        tolerance = 4
+        suffix_check_seconds = .070
+    else:
+        raise ValueError(f"Unknown combined marker layout: {layout}")
     decoded=[]
     index=0
     while index<len(pulses):
         process=pulses[index]
         end=process["start_s"]+process["width_ms"]/1000
         item={**process, "kind": "attempt_unknown", "outcome":
-              "no_success_suffix" if capture_end-end>=.065 else "capture_ended_before_suffix_check"}
+              "no_success_suffix" if capture_end-end>=suffix_check_seconds else "capture_ended_before_suffix_check"}
         if index+1<len(pulses):
             suffix=pulses[index+1]
             gap=(suffix["start_s"]-end)*1000
             width=suffix["width_ms"]
-            if 15<=gap<=25 and (16<=width<=24 or 36<=width<=44):
-                item.update(kind="wake_recognized" if width<30 else "command_recognized",
-                            outcome="recognized", suffix_ms=width, gap_ms=gap)
-                index+=1
+            if 15 <= gap <= 25:
+                for nominal, (kind, command) in codes.items():
+                    if abs(width - nominal) <= tolerance + 1e-6:
+                        item.update(kind=kind, command=command, outcome="recognized",
+                                    suffix_ms=width, gap_ms=gap)
+                        index += 1
+                        break
         decoded.append(item)
         index+=1
     return decoded
@@ -108,9 +127,9 @@ def analyze(path, sample_channel=0, event_channel=1, period_ms=20., tolerance_ms
         event_pulses += [{**p, "channel": command_channel, "kind": "command_attempt"}
                          for p in edges[command_channel]["pulses"]]
     event_pulses.sort(key=lambda p: p["start_s"])
-    if layout=="combined":
+    if layout in ("combined", "coded"):
         event_pulses=[{**p,"channel":event_channel} for p in
-                      decode_combined(events["pulses"],events["last_time_s"])]
+                      decode_combined(events["pulses"],edges[event_channel]["last_time_s"],layout)]
     wakes = sum(p["kind"] in ("wake_candidate", "wake_attempt", "wake_recognized") for p in event_pulses)
     commands = sum(p["kind"] in ("command_candidate", "command_attempt", "command_recognized") for p in event_pulses)
     checks = {"at_least_10_read_intervals": len(periods) >= 10,
@@ -135,15 +154,17 @@ def analyze(path, sample_channel=0, event_channel=1, period_ms=20., tolerance_ms
             "sample_high_width_ms": stats([p["width_ms"] for p in samples["pulses"]]),
             "intervals_outside_tolerance": outliers,
             "wake_candidates": wakes, "command_candidates": commands,
+            "recognized_commands": {name: sum(p.get("command") == name for p in event_pulses)
+                                    for name in ("TAKE", "SLACK", "LOWER", "SAFE")},
             "event_pulses": event_pulses, "checks": checks, "warnings": warnings,
             "wake_process_ms": stats([p["width_ms"] for p in event_pulses if p["kind"] in ("wake_attempt","wake_recognized")]),
             "command_process_ms": stats([p["width_ms"] for p in event_pulses if p["kind"] in ("command_attempt","command_recognized")]),
             "attempts_without_confirmed_success": sum(p["kind"]=="attempt_unknown" for p in event_pulses),
             "limitations": ["D0 marks read attempts, including failures, not successful conversions or I2C correctness.",
                            "Process pulse durations include movements, dwell, return and pauses, not pure computation or physical onset latency.",
-                           "Combined layout requires a 20ms gap and 20/40ms suffix to label local recognition success; absent or clipped suffix is not success.",
+                           "Combined/coded layouts require a 20ms gap and a complete suffix for local success. Coded: wake10/TAKE20/SLACK30/LOWER40/SAFE50ms; combined: wake20/command40ms.",
                            "Process layout pulses include rejected/cancelled attempts; correlate TIMING END result with serial logs before calling them successful.",
-                           "Markers cannot distinguish TAKE from SLACK or prove BLE delivery/human ACK; legacy D1 uses width candidates only.",
+                           "Only the coded layout identifies individual commands from GPIO; BLE delivery and human ACK require separate evidence. Legacy D1 uses width candidates only.",
                            "Physical angle, dwell accuracy and false recognition need independent stimuli/test labels."]}
 
 
@@ -158,13 +179,23 @@ def save_report(report, directory):
     lines += [f"| Out-of-tolerance intervals | {report['intervals_outside_tolerance']} |",
               f"| Wake candidates/attempts | {report['wake_candidates']} |",
               f"| Command candidates/attempts | {report['command_candidates']} |"]
-    if report.get("layout") in ("process","combined"):
+    if report.get("layout") in ("process","combined","coded"):
         lines += [f"| Wake attempt duration (ms) | {json.dumps(report['wake_process_ms'])} |",
                   f"| Command attempt duration (ms) | {json.dumps(report['command_process_ms'])} |",
                   "", "Attempt counts and duration statistics include cancellations; inspect serial results."]
-        if report["layout"]=="combined":
+        if report["layout"] in ("combined", "coded"):
             lines[-1]="Combined duration statistics include only processes with confirmed success suffixes."
             lines += [f"Attempts without confirmed success: {report['attempts_without_confirmed_success']}"]
+    if report.get("layout") == "coded":
+        lines += ["", "## Recognized commands", "", "| Command | Count |", "|---|---|"]
+        lines += [f"| {name} | {count} |" for name, count in report["recognized_commands"].items()]
+        lines += ["", "| Start (s) | Result | Process (ms) | Suffix (ms) |",
+                  "|---|---|---|---|"]
+        for pulse in report["event_pulses"]:
+            label = pulse.get("command") or pulse["kind"]
+            suffix = pulse.get("suffix_ms")
+            suffix_text = f"{suffix:.3f}" if suffix is not None else ""
+            lines.append(f"| {pulse['start_s']:.6f} | {label} | {pulse['width_ms']:.3f} | {suffix_text} |")
     lines += ["", "## Selected checks", ""]
     lines += [f"- {key}: {'PASS' if value else 'FAIL'}" for key, value in report["checks"].items()]
     lines += ["", "## Warnings and limits", ""]
@@ -306,8 +337,8 @@ def main():
             p.add_argument("--sample-channel", type=int, default=0)
             p.add_argument("--event-channel", type=int, default=1)
             p.add_argument("--command-channel", type=int, default=2)
-            p.add_argument("--layout", choices=["combined", "process", "legacy"], default="combined",
-                           help="combined=imu10 D1 process+suffix; process=imu9 D1/D2; legacy=imu8 fixed pulses")
+            p.add_argument("--layout", choices=["coded", "combined", "process", "legacy"], default="coded",
+                           help="coded=imu13 command-specific suffixes; combined=imu10-12; process=imu9 D1/D2; legacy=imu8 fixed pulses")
             p.add_argument("--period-ms", type=float, default=20.)
             p.add_argument("--tolerance-ms", type=float, default=5.)
             p.add_argument("--expected-wakes", type=int)
