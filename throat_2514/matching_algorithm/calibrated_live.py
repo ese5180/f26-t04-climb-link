@@ -1,5 +1,4 @@
 """Per-wearing enrollment, using the existing V1 features and decisions unchanged."""
-import argparse
 from datetime import datetime
 import json
 from pathlib import Path
@@ -13,27 +12,8 @@ from waveform import Waveform
 from ts14 import RATE
 from whole_word import whole_words
 from paired_features import event_vectors
-from watch_me_live import FourCommandWaveform, PairModel, describe, spectrum, MAX_GAP, PAD
-
+PAD = RATE // 10
 REPETITIONS = 6
-
-
-def completed_parts(ticks, intervals, armed_tick, four=False):
-    """Enrollment-only gate. Wait for silence; never change the live detector."""
-    fresh = [(a, b) for a, b in intervals if a >= armed_tick]
-    if not fresh:
-        return None
-    parts = [fresh[0]]
-    if four and len(fresh) > 1 and fresh[1][0]-parts[0][1] <= MAX_GAP:
-        parts.append(fresh[1])
-    silence = round((.5 if four else .3)*RATE)
-    if ticks[-1]-parts[-1][1] < silence:
-        return None
-    if parts[0][0]-ticks[0] < PAD:
-        raise ValueError('发声开头已超出显示缓冲，请重录')
-    if four and len(parts) != 2:
-        raise ValueError('WATCH ME 需要两段相邻振动，间隔不超过 180 ms；请重录')
-    return np.asarray(parts, dtype=np.int64)
 
 
 def extract_example(ticks, raw, parts):
@@ -52,29 +32,19 @@ def extract_example(ticks, raw, parts):
     local = parts-start
     vector = event_vectors(x, int(local[0][0]), int(local[-1][1]))['subtracted']
     return dict(vector=vector, duration=(parts[-1][1]-parts[0][0])/RATE,
-                x=x, parts=local, tick=t, adc_raw=r)
+                tick=t, adc_raw=r)
 
 
-def build_models(examples, four=False):
-    """Same mean templates, median durations and WATCH ME reference descriptors."""
-    bank = {w: np.mean([e['vector'] for e in examples[w]], axis=0)
-            for w in examples if w != 'WATCH ME'}
-    durations = {w: float(np.median([e['duration'] for e in examples[w]])) for w in bank}
-    pair = None
-    if four:
-        pair = PairModel.__new__(PairModel)
-        pair.bank = bank
-        pair.whole = np.mean([spectrum(e['x'], e['parts'][0][0], e['parts'][-1][1])
-                              for e in examples['WATCH ME']], axis=0)
-        pair.refs = [describe(e['x'], e['parts']) for e in examples['WATCH ME']]
-    return bank, durations, pair
+def build_models(examples):
+    bank = {word: np.mean([e['vector'] for e in items], axis=0)
+            for word, items in examples.items()}
+    durations = {word: float(np.median([e['duration'] for e in items]))
+                 for word, items in examples.items()}
+    return bank, durations
 
 
 class CalibratedWaveform(Waveform):
-    def __init__(self, root, four=False):
-        # WATCH ME is temporarily disabled in this enrollment workflow.
-        four = False
-        self.four = four
+    def __init__(self, root):
         self.word_spans = []
         self.display_spans = []
         self.words = ('LOWER', 'STOP', 'TAKE', 'BEGIN')
@@ -125,7 +95,6 @@ class CalibratedWaveform(Waveform):
         self.examples = {word: [] for word in self.words}
         self.word_index = 0
         self.bank = {}
-        self.model = None
         self.last_end = None
         self.event_count = 0
         self.calibrating = True
@@ -138,8 +107,6 @@ class CalibratedWaveform(Waveform):
 
     def update_result(self, ticks, volts, intervals):
         if not self.calibrating:
-            if self.four:
-                return FourCommandWaveform.update_result(self, ticks, volts, intervals)
             return Waveform.update_result(self, ticks, volts, intervals)
         if self.stream_tick is not None and ticks[-1] < self.stream_tick:
             self.pause()
@@ -183,14 +150,14 @@ class CalibratedWaveform(Waveform):
             if number == REPETITIONS:
                 self.word_index += 1
             if self.word_index == len(self.words):
-                self.bank, self.durations, self.model = build_models(self.examples, self.four)
+                self.bank, self.durations = build_models(self.examples)
                 np.savez_compressed(self.session/'models.npz',
                                     **{w: v for w,v in self.bank.items()})
                 (self.session/'manifest.json').write_text(json.dumps(dict(
                     words=self.words, repetitions=REPETITIONS, durations=self.durations,
                     features='unchanged paired_features.event_vectors subtracted',
                     segmentation=dict(pre_ms=250,quiet_ms=350,post_ms=100),
-                    comparison='unchanged waveform.classify / PairModel.decide'), indent=2), encoding='utf-8')
+                    comparison='waveform.classify'), indent=2), encoding='utf-8')
                 self.calibrating = False
                 self.last_end = int(ticks[-1])
                 self.last_tick = int(ticks[-1])
@@ -205,9 +172,6 @@ class CalibratedWaveform(Waveform):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--four', action='store_true', help='Reserved compatibility option; WATCH ME is currently disabled')
-    args = parser.parse_args()
     root = tk.Tk()
-    CalibratedWaveform(root, four=args.four)
+    CalibratedWaveform(root)
     root.mainloop()
