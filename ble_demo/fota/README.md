@@ -1,8 +1,6 @@
 # BLE FOTA · BELAYER and CLIMBER
 
-更新：2026-11-16。本文描述已在本机运行的双端固件。
-**CLIMBER OTA/Fleet 源码扩展仍未提交；当前远端 checkout 不能据此直接复现
-CLIMBER 构建。以下 central 命令适用于保留该扩展的本地工作区。**
+Windows 构建脚本支持两个角色。CLIMBER 可加 `-Imu`，将 Sense 板的手势输入与手机 OTA、Fleet 编进同一份应用固件。
 实机结果与证据范围见 [FOTA 验证记录](../validation/FOTA.md)。
 
 ## 选择正确的文件
@@ -12,7 +10,7 @@ CLIMBER 构建。以下 central 命令适用于保留该扩展的本地工作区
 - `<ROLE>-<version>-usb-install.uf2`：对应角色的完整 USB 安装包。
 - 应用 ELF：云端诊断解析使用，不是手机 OTA payload。
 
-本机整理好的文件位于仓库旁的 `FOTA-demo-files`，不属于 Git 跟踪目录。
+团队共享的固件位于仓库根目录的 [firmware_releases](../../firmware_releases/README.txt)，包含历史 OTA 演示包和两端的 1.0.8 集成版。
 历史 [BELAYER 1.0.3 发布包](../releases/1.0.3/README.md) 不包含后续 Fleet/低功耗功能。
 两端使用同一团队签名密钥；签名验证不等于角色检查，手动上传必须选对角色。
 
@@ -44,9 +42,15 @@ CLIMBER 构建。以下 central 命令适用于保留该扩展的本地工作区
 ```powershell
 $tc = "C:\ncs\toolchains\4f5b6ad6dd"
 $key = "C:\path\outside-repo\climblink-signing.pem"
-$role = "peripheral"  # BELAYER; CLIMBER uses "central" (local extension required)
+$role = "peripheral"  # BELAYER
 $version = "1.0.8"    # Example only: use a new version for a new release
 .\build.ps1 $role -Fota -Fleet -CloudOta -FleetDemo -ImageVersion $version -SigningKey $key -MemfaultConfig .\fleet\local.conf -SdkDir "C:\ncs\v3.4.0" -ToolchainDir $tc -BuildRoot "C:\ncs\climblink-build"
+```
+
+同一环境下，带手势的 CLIMBER 使用：
+
+```powershell
+.\build.ps1 central -Imu -Fota -Fleet -CloudOta -FleetDemo -ImageVersion $version -SigningKey $key -MemfaultConfig .\fleet\local.conf -SdkDir "C:\ncs\v3.4.0" -ToolchainDir $tc -BuildRoot "C:\ncs\climblink-build"
 ```
 
 带这些选项的输出目录：
@@ -55,6 +59,7 @@ $version = "1.0.8"    # Example only: use a new version for a new release
 |---|---|
 | BELAYER | `build_usb_<version>_fleet_cloud` |
 | CLIMBER | `build_cf_<version>_ota` |
+| CLIMBER 加 IMU | `build_cf_<version>_ota_imu` |
 
 手机使用该目录下 `ble_demo/zephyr/zephyr.signed.bin`。
 不带 Fleet 的构建不会保留云端诊断/更新元数据功能。

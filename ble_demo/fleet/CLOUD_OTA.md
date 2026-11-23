@@ -2,8 +2,7 @@
 
 更新：2026-11-16。BELAYER 云端 OTA 闭环已由用户现场确认；CLIMBER 本地固件
 也已完成云端 1.0.6 更新、确认及业务检查，详见 [验证记录](../validation/FOTA.md)。
-**CLIMBER OTA/Fleet 源码扩展暂未提交，本文描述本地已验证固件；不是声称远端
-当前代码已具备 CLIMBER 构建能力。**
+本页记录的是当时两块板的测试。当前源码支持双端构建，带 IMU 的 CLIMBER 配置见[构建说明](../fota/README.md)。
 
 ## 工作流
 

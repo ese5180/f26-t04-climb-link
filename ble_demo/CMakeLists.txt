@@ -6,6 +6,14 @@ target_sources(app PRIVATE src/main.c src/ble_transport.c src/app_commands.c src
 target_sources_ifdef(CONFIG_CLIMBLINK_FOTA app PRIVATE src/fota_support.c)
 target_sources_ifdef(CONFIG_CLIMBLINK_IMU app PRIVATE src/imu_input.c src/tilt_detector.c src/gesture_input.c src/recognition_marker.c)
 if(CONFIG_CLIMBLINK_FLEET)
+  # Fail before producing an image that would query BELAYER releases.
+  # This is cloud routing protection, not a bootloader role/signature check.
+  if(CONFIG_DEMO_CENTRAL)
+    if(NOT "${CONFIG_MEMFAULT_NCS_FW_TYPE}" STREQUAL "climblink-climber" OR
+       NOT "${CONFIG_MEMFAULT_NCS_HW_VERSION}" STREQUAL "xiao-nrf52840-sense-climber-v1")
+      message(FATAL_ERROR "CLIMBER Fleet requires its own software type and hardware target; use build.ps1")
+    endif()
+  endif()
   zephyr_include_directories(fleet/config)
   target_sources(app PRIVATE src/fleet_support.c)
 endif()

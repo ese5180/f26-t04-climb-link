@@ -13,7 +13,8 @@ config CLIMBLINK_FOTA
     default n
 config CLIMBLINK_FLEET
     bool "Memfault diagnostics for assignment 3.6 (items 2-4)"
-    depends on !DEMO_CENTRAL
+    # CLIMBER exports diagnostics while /ota on switches it to phone mode.
+    depends on !DEMO_CENTRAL || CLIMBLINK_FOTA
     depends on SOC_NRF52840
     default n
 config CLIMBLINK_FLEET_DEMO_COMMANDS

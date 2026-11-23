@@ -16,13 +16,13 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$ImageVersion = '1.0.0'
 )
 $ErrorActionPreference = 'Stop'
-if ($Imu -and ($Role -ne 'central' -or $Fota -or $Fleet)) { throw '-Imu supports the non-FOTA CLIMBER/central build only.' }
+if ($Imu -and $Role -ne 'central') { throw '-Imu requires the CLIMBER/central role.' }
 if ($UsbInstall -and !$Fota) { throw '-UsbInstall requires -Fota.' }
 if ($CloudOta -and (!$Fota -or !$Fleet)) { throw '-CloudOta requires both -Fota and -Fleet.' }
 if ($FleetDemo -and !$Fleet) { throw '-FleetDemo requires -Fleet.' }
 if ($MemfaultConfig -and !$Fleet) { throw '-MemfaultConfig requires -Fleet.' }
 if ($Fleet) {
-    if ($Role -ne 'peripheral') { throw 'Fleet phone forwarding currently supports BELAYER/peripheral only.' }
+    if ($Role -eq 'central' -and !$Fota) { throw 'CLIMBER Fleet requires -Fota for the phone maintenance mode.' }
     if (!$MemfaultConfig -or !(Test-Path -LiteralPath $MemfaultConfig -PathType Leaf)) {
         throw '-Fleet requires -MemfaultConfig pointing to a local Kconfig file with your Memfault Project Key.'
     }
@@ -67,7 +67,6 @@ try {
         $cmakeArgs = @("-DEXTRA_CONF_FILE=$Role.conf;imu/app.conf", "-DEXTRA_DTC_OVERLAY_FILE=$imuOverlay")
     }
     if ($Fota) {
-        if ($Role -ne 'peripheral') { throw 'Initial FOTA integration supports peripheral only.' }
         if (!$SigningKey -or !(Test-Path -LiteralPath $SigningKey)) {
             throw 'FOTA requires an existing team ECDSA-P256 signing key outside the repository.'
         }
@@ -78,10 +77,13 @@ try {
         }
         # One FOTA layout only; keep existing artifact paths and short Windows paths.
         $buildDir = "$PSScriptRoot/build_usb_$ImageVersion"
+        # Keep BELAYER paths compatible; central images must never overwrite them.
+        if ($Role -eq 'central') { $buildDir = "$PSScriptRoot/build_usb_central_$ImageVersion" }
         $fotaDir = "$PSScriptRoot/fota".Replace('\','/')
         # Kconfig strings need literal quotes. Files avoid Windows native
         # argument parsing stripping quotes from -DCONFIG_... assignments.
         $settingsDir = "$PSScriptRoot/build_fota_settings_$ImageVersion".Replace('\','/')
+        if ($Role -eq 'central') { $settingsDir += '_central' }
         New-Item -ItemType Directory -Force -Path $settingsDir | Out-Null
         $utf8 = [System.Text.UTF8Encoding]::new($false)
         $sysText = (Get-Content "$fotaDir/sysbuild.conf" -Raw) + "`nSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=`"$keyPath`"`n"
@@ -94,12 +96,17 @@ try {
             "-Dmcuboot_EXTRA_CONF_FILE=$fotaDir/mcuboot.conf",
             "-Dmcuboot_DTC_OVERLAY_FILE=$fotaDir/usb_mcuboot.overlay"
         )
+        if ($Imu) {
+            $cmakeArgs[0] += ';imu/app.conf'
+            $cmakeArgs[1] += ";$imuOverlay"
+        }
 
     }
     if ($Fleet) {
         # Separate artifacts from the existing known-good OTA demonstration.
         $buildDir += '_fleet'
         $fleetSettings = "$PSScriptRoot/build_fleet_settings_$ImageVersion".Replace('\','/')
+        if ($Role -eq 'central') { $fleetSettings += '_central' }
         New-Item -ItemType Directory -Force -Path $fleetSettings | Out-Null
         [IO.File]::WriteAllText("$fleetSettings/version.conf",
             "CONFIG_MEMFAULT_NCS_FW_VERSION=`"$ImageVersion`"`n",
@@ -111,7 +118,22 @@ try {
             # Last overlay enables the official cloud metadata group.
             $cmakeArgs[0] += ';fleet/cloud_ota.conf'
         }
+        if ($Role -eq 'central') {
+            # Oberon dependency paths exceed Windows' limit under the longer
+            # build_usb_central_*_fleet_cloud name. BELAYER paths stay unchanged.
+            $buildDir = "$PSScriptRoot/build_cf_$ImageVersion"
+            if ($CloudOta) { $buildDir += '_ota' }
+            # Keep BELAYER's proven identity untouched. Memfault associates a
+            # primary software type with each hardware version, so give the
+            # CLIMBER product role its own cloud target (same physical board).
+            $identity = "CONFIG_MEMFAULT_NCS_FW_TYPE=`"climblink-climber`"`n" +
+                        "CONFIG_MEMFAULT_NCS_HW_VERSION=`"xiao-nrf52840-sense-climber-v1`"`n"
+            [IO.File]::WriteAllText("$fleetSettings/identity.conf", $identity,
+                [System.Text.UTF8Encoding]::new($false))
+            $cmakeArgs[0] += ";$fleetSettings/identity.conf"
+        }
     }
+    if ($Imu -and $Fota) { $buildDir += '_imu' }
     if ($BuildRoot) {
         $buildDir = Join-Path ([IO.Path]::GetFullPath($BuildRoot)) (Split-Path $buildDir -Leaf)
     }

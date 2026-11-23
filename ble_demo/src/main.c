@@ -93,6 +93,7 @@ static void input_line(const char *line)
 {
     if (power_command(line, strlen(line), false)) { return; }
     if (imu_input_command(line)) { return; }
+    if (ble_transport_ota_command(line)) { return; }
     if (fleet_command(line)) { return; }
 #ifdef CONFIG_CLIMBLINK_FOTA
     if (fota_command(line)) { return; }

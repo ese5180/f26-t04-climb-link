@@ -18,6 +18,8 @@ void ble_transport_wait(int32_t timeout_ms);
 bool ble_transport_ready(void);
 bool ble_transport_pending(void);
 void ble_transport_disconnect(void);
+/* Central FOTA only: explicit, persistent phone-maintenance mode. */
+bool ble_transport_ota_command(const char *line);
 /* Return 0 when locally queued; receipt is asynchronous. Negative errno on failure. */
 int ble_send_text(const char *text);
 int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t len);
