@@ -76,8 +76,9 @@ bool fota_command(const char *line)
 
 void fota_poll(void)
 {
-    /* Keep the proven transport unchanged. Add the SMP discovery UUID to its
-     * scan response after advertising starts. Same business service UUID. */
+    /* BELAYER adds the SMP discovery UUID to its existing scan response.
+     * CLIMBER's explicit /ota mode owns its separate SMP-only advertisement
+     * in ble_transport.c; never rewrite that as a business advertisement. */
     static int64_t next_attempt;
     if (IS_ENABLED(CONFIG_DEMO_CENTRAL) || k_uptime_get() < next_attempt) { return; }
     next_attempt = k_uptime_get() + 1000;

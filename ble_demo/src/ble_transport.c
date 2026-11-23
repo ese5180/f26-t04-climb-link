@@ -16,6 +16,9 @@
 #include "ble_transport.h"
 #include "peer_identity.h"
 #include "fleet_support.h"
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+#include <zephyr/mgmt/mcumgr/transport/smp_bt.h>
+#endif
 #ifdef CONFIG_CLIMBLINK_FLEET
 #include <bluetooth/services/mds.h>
 #endif
@@ -72,6 +75,31 @@ static bool pending;
 static bool pending_command;
 static atomic_t reset_session;
 
+/* CLIMBER uses one connection: business central OR phone-update peripheral.
+ * Persist the operator's choice so a trial-image reboot can reconnect to the
+ * phone. No automatic image confirmation or timeout back to business mode. */
+static atomic_t ota_mode;
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+static int ota_settings_set(const char *name, size_t len,
+                            settings_read_cb read_cb, void *cb_arg)
+{
+    if (strcmp(name, "enabled")) { return -ENOENT; }
+    if (len != sizeof(uint8_t)) { return -EINVAL; }
+    uint8_t enabled;
+    int rc = read_cb(cb_arg, &enabled, sizeof(enabled));
+    if (rc < 0) { return rc; }
+    if (rc != sizeof(enabled) || enabled > 1) { return -EINVAL; }
+    atomic_set(&ota_mode, enabled);
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(climblink_ota, "climblink_ota", NULL,
+                               ota_settings_set, NULL, NULL);
+static const struct bt_data ota_advertising[] = {
+    BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
+    BT_DATA_BYTES(BT_DATA_UUID128_ALL, SMP_BT_SVC_UUID_VAL),
+};
+#endif
+
 static bool enqueue(const void *data, uint16_t len)
 {
     if (!len || len > FRAME_MAX) { return false; }
@@ -85,6 +113,8 @@ static ssize_t write_rx(struct bt_conn *conn, const struct bt_gatt_attr *attr,
                         const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
     ARG_UNUSED(conn); ARG_UNUSED(attr); ARG_UNUSED(flags);
+    /* A phone update session must not inject business messages. */
+    if (atomic_get(&ota_mode)) { return BT_GATT_ERR(BT_ATT_ERR_WRITE_NOT_PERMITTED); }
     if (offset) { return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET); }
     if (!enqueue(buf, len)) { return BT_GATT_ERR(BT_ATT_ERR_INSUFFICIENT_RESOURCES); }
     return len;
@@ -192,7 +222,7 @@ static bool match_ad(struct bt_data *data, void *user)
 static void found(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct net_buf_simple *ad)
 {
     ARG_UNUSED(rssi);
-    if (peer || (type != BT_GAP_ADV_TYPE_ADV_IND && type != BT_GAP_ADV_TYPE_ADV_DIRECT_IND)) { return; }
+    if (atomic_get(&ota_mode) || peer || (type != BT_GAP_ADV_TYPE_ADV_IND && type != BT_GAP_ADV_TYPE_ADV_DIRECT_IND)) { return; }
     bool match = false;
     bt_data_parse(ad, match_ad, &match);
     if (!match) { return; }
@@ -214,7 +244,30 @@ static void start_radio(struct k_work *work)
 {
     ARG_UNUSED(work);
     int err;
-    if (peer) { return; }
+    if (peer) {
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+        struct bt_conn_info info;
+        /* Finish disconnecting an old-role connection before starting the new
+         * radio mode. The disconnect callback schedules this worker again. */
+        if (!bt_conn_get_info(peer, &info) &&
+            ((info.role == BT_CONN_ROLE_PERIPHERAL) != !!atomic_get(&ota_mode))) {
+            bt_conn_disconnect(peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+        }
+#endif
+        return;
+    }
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+    if (atomic_get(&ota_mode)) {
+        (void)bt_le_scan_stop();
+        err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ota_advertising,
+                             ARRAY_SIZE(ota_advertising),
+                             scan_response, ARRAY_SIZE(scan_response));
+        printk("OTA mode: advertising CLIMBER for phone updates (error %d).\n", err);
+        if (err && err != -EALREADY) { k_work_reschedule(&radio_work, K_SECONDS(1)); }
+        return;
+    }
+    (void)bt_le_adv_stop();
+#endif
     if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
         err = bt_le_scan_start(BT_LE_SCAN_ACTIVE, found);
     } else {
@@ -235,6 +288,17 @@ static void connected(struct bt_conn *conn, uint8_t err)
     if (!peer) { peer = bt_conn_ref(conn); }
     atomic_set(&reset_session, 1);
     printk("CONNECTED\n");
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+    struct bt_conn_info info;
+    if (bt_conn_get_info(conn, &info)) { ble_transport_disconnect(); return; }
+    if ((info.role == BT_CONN_ROLE_PERIPHERAL) != !!atomic_get(&ota_mode)) {
+        ble_transport_disconnect(); return;
+    }
+    if (info.role == BT_CONN_ROLE_PERIPHERAL) {
+        printk("OTA phone connected. Business communication is paused.\n");
+        return; /* The phone is not BELAYER: do not run business discovery. */
+    }
+#endif
     if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) {
         memset(&discovery, 0, sizeof(discovery));
         memset(&subscription, 0, sizeof(subscription));
@@ -388,6 +452,39 @@ bool ble_transport_pending(void) { return pending; }
 void ble_transport_disconnect(void)
 {
     if (peer) { bt_conn_disconnect(peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN); }
+}
+bool ble_transport_ota_command(const char *line)
+{
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+    if (strcmp(line, "/ota") && strcmp(line, "/ota on") && strcmp(line, "/ota off")) {
+        return false;
+    }
+    if (strcmp(line, "/ota")) {
+        if (pending) {
+            printk("OTA mode unchanged: wait for the pending command to finish.\n");
+            return true;
+        }
+        uint8_t enabled = !strcmp(line, "/ota on");
+        int err = settings_save_one("climblink_ota/enabled", &enabled, sizeof(enabled));
+        if (err) { printk("Unable to save OTA mode (error %d).\n", err); return true; }
+        if (atomic_get(&ota_mode) != enabled) {
+            atomic_set(&ota_mode, enabled);
+            atomic_clear(&ready);
+            atomic_clear(&channel_ready);
+            atomic_set(&reset_session, 1);
+            /* Always end the previous session, even if the operator toggles
+             * on/off faster than radio_work runs. Never reuse cleared GATT state. */
+            ble_transport_disconnect();
+            k_work_reschedule(&radio_work, K_NO_WAIT);
+        }
+    }
+    printk("OTA mode: %s. Use /ota on for phone updates; /ota off for BELAYER communication.\n",
+           atomic_get(&ota_mode) ? "Enabled (saved across restart)" : "Disabled");
+    return true;
+#else
+    ARG_UNUSED(line);
+    return false;
+#endif
 }
 int ble_transport_init(ble_receive_cb callback)
 {

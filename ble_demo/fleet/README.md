@@ -5,11 +5,10 @@ results include cloud heartbeats, USB VBUS=1, default CPU metrics, Pin Reset/Use
 Reset, and a symbolicated assertion coredump (`Assert at fleet_command`). These
 are session observations, not an automated test suite. Business receive counting
 was observed locally and as a nonzero timeline point.
-This profile targets BELAYER (peripheral). CLIMBER remains on its existing
-wireless firmware. It does not implement assignment item 1 (cloud OTA release
-management) by default, change the signing key, or automatically confirm firmware.
-Item 1 is now a separate **not yet built/tested** `-CloudOta` profile; see
-[cloud OTA instructions](CLOUD_OTA.md).
+Those observations are from BELAYER. Both roles support Fleet in the current
+Windows build. CLIMBER requires `-Fota -Fleet` and connects to the phone in
+`/ota on` maintenance mode. Add `-CloudOta` for cloud release discovery.
+See the [cloud OTA instructions](CLOUD_OTA.md).
 
 ## Implemented code
 

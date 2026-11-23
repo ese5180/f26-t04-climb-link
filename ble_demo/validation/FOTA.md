@@ -1,8 +1,7 @@
 # FOTA validation — updated 2026-11-16
 
-本文整理已完成的本机操作及会话记录。**CLIMBER OTA/Fleet 源码扩展仍在本地，
-尚未提交；这些结果不表示远端当前 checkout 能复现完整双端固件。**
-本次仅更新文档，没有重建、重新烧录或重跑测试。
+本文记录 2026-11-16 及以前的板上结果。当时的 CLIMBER 使用本地 OTA/Fleet 扩展。
+当前双端固件的[构建说明](../fota/README.md)也包含新整合的 CLIMBER IMU 配置，该组合仍待独立实机验证。
 
 ## Latest observed demo configuration
 
@@ -47,7 +46,7 @@ CLIMBER 的 `/ota on` 将业务 central 切换为面向手机的 peripheral，�
 早期非 Fleet CLIMBER 1.0.5/1.0.6 构建记录：NCS 3.4.0，应用 FLASH 253,680 B、
 RAM 62,852 B；MCUboot FLASH 39,120 B、RAM 19,328 B；签名验证通过。
 这些大小属于当时的非 Fleet 构建，不代表后续同版本 Fleet 文件的大小。
-后续以角色和版本命名的本机交付文件位于仓库旁 `FOTA-demo-files`。
+以角色和版本命名的团队交付文件见仓库根目录的 [FOTA-demo-files](../../FOTA-demo-files/README.txt)。
 BELAYER 1.0.7/1.0.8 的签名 BIN 哈希见 [HIL manifest](hil/2026-11-16/manifest.json)。
 
 ## Historical BELAYER results — 2026-11-02
