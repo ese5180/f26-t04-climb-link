@@ -36,6 +36,9 @@ Windows 构建脚本支持两个角色。CLIMBER 可加 `-Imu`，将 Sense 板�
 
 ## 构建签名更新
 
+BELAYER 从 `1.1.1` 起，补丁号只用一位数字。补丁号到 9 后再发版，
+次版本加 1，补丁号回到 0，例如 `1.1.9` → `1.2.0`。
+
 在 `ble_demo` 中执行；使用已有团队私钥及本地 Project Key 配置。
 不要重新生成密钥替换正在使用的密钥。下面是命令模板，并非要求重新烧录 demo。
 
@@ -65,6 +68,17 @@ $version = "1.0.8"    # Example only: use a new version for a new release
 不带 Fleet 的构建不会保留云端诊断/更新元数据功能。
 
 ## 首次 USB 安装 MCUboot
+
+Windows 上可以用 `flash_belayer.py` 安装本机构建的签名 BELAYER 固件。使用
+装有 `pyserial` 和 `intelhex` 的 Python 3.12 或更新版本，从 `ble_demo` 运行：
+
+```powershell
+python .\fota\flash_belayer.py "D:\ncs\build_usb_1.1.1_fleet_cloud" --port COM13
+```
+
+旧固件首次安装时加 `--manual`，并只双击 BELAYER 的 RESET。之后使用新的
+固件版本号运行上述命令，脚本会通过串口让 BELAYER 进入 UF2 模式，烧录后检查
+设备角色、版本和 BLE 更新槽。如果应用重启后的串口号改变，可传入 `--verify-port`。
 
 新板或需要完整 USB 重装时使用；已具备 FOTA 的板子通常只需日常 BLE 更新。
 保留原厂启动链 → `0x27000` 的 MCUboot → 签名应用。

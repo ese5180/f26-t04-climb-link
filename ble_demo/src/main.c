@@ -12,6 +12,10 @@
 #include "imu_input.h"
 #ifdef CONFIG_CLIMBLINK_FOTA
 #include "fota_support.h"
+#ifndef CONFIG_DEMO_CENTRAL
+#include <hal/nrf_power.h>
+#include <zephyr/sys/reboot.h>
+#endif
 #endif
 
 static const struct device *console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
@@ -93,6 +97,24 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 }
 static void input_line(const char *line)
 {
+#if defined(CONFIG_CLIMBLINK_FOTA) && !defined(CONFIG_DEMO_CENTRAL)
+    if (!strcmp(line, "/bootloader status")) {
+        printk("BOOTLOADER role=BELAYER layout=fota uf2=1\n");
+        return;
+    }
+    if (!strcmp(line, "/bootloader")) {
+        if (ble_transport_pending()) {
+            printk("BOOTLOADER busy: command delivery pending\n");
+            return;
+        }
+        printk("BOOTLOADER entering UF2 mode\n");
+        k_sleep(K_MSEC(100));
+        /* The factory XIAO UF2 bootloader consumes this GPREGRET value. */
+        nrf_power_gpregret_set(NRF_POWER, 0, 0x57);
+        sys_reboot(SYS_REBOOT_COLD);
+        return;
+    }
+#endif
     if (power_command(line, strlen(line), false)) { return; }
     if (imu_input_command(line)) { return; }
     if (ble_transport_ota_command(line)) { return; }
