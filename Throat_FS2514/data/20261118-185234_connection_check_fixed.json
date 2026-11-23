@@ -1,8 +1,0 @@
-{
-  "label": "connection_check_fixed",
-  "samples": 8128,
-  "missed_samples": 110,
-  "nominal_rate_Hz": 4096,
-  "duration_s": 2.010986328125,
-  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
-}

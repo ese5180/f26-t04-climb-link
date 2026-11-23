@@ -1,8 +1,0 @@
-{
-  "label": "words_moon_six_mama_stop_take_slack",
-  "samples": 121344,
-  "missed_samples": 1579,
-  "nominal_rate_Hz": 4096,
-  "duration_s": 30.01025390625,
-  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
-}

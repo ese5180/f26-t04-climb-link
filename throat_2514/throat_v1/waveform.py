@@ -26,7 +26,7 @@ def reference_bank(*, durations=None):
 
 
 def classify(scores, duration, durations):
-    best, runner_up, _ = sorted(scores, key=scores.get, reverse=True)
+    best, runner_up = sorted(scores, key=scores.get, reverse=True)[:2]
     if scores[best] < .75:
         return "其他 / 不确定", False
     if scores[best] - scores[runner_up] >= .02:
@@ -36,7 +36,7 @@ def classify(scores, duration, durations):
     for word, score in scores.items():
         distance = np.log(duration / durations[word]) / .5
         combined[word] = .85 * score + .15 * np.exp(-.5 * distance**2)
-    first, second, _ = sorted(combined, key=combined.get, reverse=True)
+    first, second = sorted(combined, key=combined.get, reverse=True)[:2]
     if first == best and combined[first] >= .75 and combined[first]-combined[second] >= .02:
         return first, True
     return "其他 / 不确定", False
@@ -104,7 +104,7 @@ class Waveform:
             volts = raw * (3.6 / 4096)
             span = ticks[-1] - ticks[0] + 1
             loss = 100 * (1 - len(raw) / span)
-            intervals = live_intervals(ticks, volts, short_speech=True)
+            intervals = self.detect_intervals(ticks, volts)
             self.update_result(ticks, volts, intervals)
             self.draw(ticks, volts, intervals)
             self.info.config(text=f"{self.port}   8000 Hz   均值 {volts.mean():.3f} V   缺样 {loss:.2f}%")
@@ -113,6 +113,9 @@ class Waveform:
             self.info.config(text=f"采集已停止：{self.status}")
         else:
             self.root.after(125, self.update)
+
+    def detect_intervals(self, ticks, volts):
+        return live_intervals(ticks, volts, short_speech=True)
 
     def update_result(self, ticks, volts, intervals):
         if not self.bank:

@@ -1,6 +1,8 @@
-# Climblink FS-2513P throat sensing
+# ClimbLink throat sensing
 
-FS-2513P → MCP6002 → XIAO nRF52840 D0/A0 → USB TS14（8 kHz）。
+当前版本 **2.0**：LOWER、STOP、TAKE、BEGIN 各校准六次，再实时识别。
 
-- [Windows 实时识别和录制](throat_v1/README.md)：三口令基线、四口令 WATCH ME 实验版、环境配置和离线回放。
-- [Zephyr ADC 固件与早期波形工具](Throat_FS2514/README.md)：固件源码、接线和原始 LOWER 匹配程序。
+- [采集与识别说明](throat_v1/README.md)
+- [保留的 TS14 固件和历史接线说明](Throat_FS2514/README.md)
+
+仓库根目录原 `Throat_FS2514` 已删除；当前启动器使用 `throat_v1/.venv` 独立环境。

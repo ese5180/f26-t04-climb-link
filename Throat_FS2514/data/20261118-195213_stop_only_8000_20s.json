@@ -1,8 +1,0 @@
-{
-  "label": "stop_only_8000_20s",
-  "samples": 156992,
-  "missed_samples": 3066,
-  "nominal_rate_Hz": 8000,
-  "duration_s": 20.007125,
-  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
-}

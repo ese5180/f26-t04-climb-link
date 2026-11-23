@@ -1,8 +1,0 @@
-{
-  "label": "template_stop3_take3",
-  "samples": 89024,
-  "missed_samples": 1148,
-  "nominal_rate_Hz": 4096,
-  "duration_s": 22.014404296875,
-  "voltage_scale": "internal 0.6 V, gain 1/6; nominal 3.6 V full scale"
-}

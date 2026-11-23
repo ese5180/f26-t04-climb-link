@@ -11,6 +11,7 @@ import numpy as np
 from calibrated_live import completed_parts, extract_example, build_models, CalibratedWaveform
 from paired_features import FOLDER, REFERENCES, features
 from waveform import reference_bank, classify
+from whole_word import whole_words, PRE, POST, QUIET
 from watch_me_live import PairModel, TRAINING, groups, PAD, RATE, spectrum, describe
 
 
@@ -58,13 +59,13 @@ class EnrollmentTests(unittest.TestCase):
             a=recreated.decide(item['x'],item['parts']);b=original_pair.decide(item['x'],item['parts'])
             self.assertEqual(a[0],b[0]);np.testing.assert_allclose(a[1:],b[1:],atol=1e-12)
 
-    def test_all_forty_enrollments_switch_to_live(self):
+    def test_all_twenty_four_enrollments_switch_to_live(self):
         class Display:
             def set(self, value):self.value=value
             def config(self, **kwargs):self.value=kwargs
         with tempfile.TemporaryDirectory() as folder:
             app=CalibratedWaveform.__new__(CalibratedWaveform)
-            app.words=('LOWER','STOP','TAKE','WATCH ME');app.four=True
+            app.words=('LOWER','STOP','TAKE','BEGIN');app.four=False
             app.examples={w:[] for w in app.words};app.word_index=0
             app.calibrating=True;app.started=True;app.stream_tick=None
             app.cooldown=0;app.session=Path(folder)
@@ -74,22 +75,54 @@ class EnrollmentTests(unittest.TestCase):
                 return dict(vector=np.ones(384)/np.sqrt(384),duration=.6,x=x,
                             parts=np.array([[800,2400],[3200,4800]]),tick=t,adc_raw=r)
             for word in app.words:
-                for number in range(10):
+                for number in range(6):
                     ticks=np.arange(16000);raw=np.full(16000,1877)
                     app.snapshot=(ticks,raw);app.armed_tick=1000
+                    app.word_spans=[(2000,5000,2500)]
                     intervals=[(2000,3000),(4000,5000)] if word=='WATCH ME' else [(2000,5000)]
                     with patch('calibrated_live.extract_example',side_effect=example):
                         app.update_result(ticks,raw*3.6/4096,intervals)
                     self.assertEqual(len(app.examples[word]),number+1)
             self.assertFalse(app.calibrating)
-            self.assertEqual(set(app.bank),{'LOWER','STOP','TAKE'})
-            self.assertEqual(len(app.model.refs),10)
-            self.assertEqual(len(list(Path(folder).glob('*-??.npz'))),40)
+            self.assertEqual(set(app.bank),{'LOWER','STOP','TAKE','BEGIN'})
+            self.assertIsNone(app.model)
+            self.assertEqual(len(list(Path(folder).glob('*-??.npz'))),24)
             self.assertTrue((Path(folder)/'manifest.json').exists())
+
+    def test_whole_word_merges_syllables_and_waits_for_real_silence(self):
+        cores=[(4000,4800),(6000,7600)]  # 150 ms interior dip: one word.
+        ticks=np.arange(7600+QUIET-1)
+        complete,display=whole_words(ticks,np.zeros(len(ticks)),cores=cores)
+        self.assertEqual(complete,[])
+        self.assertEqual(display,[(4000-PRE,7600+POST)])
+        ticks=np.arange(7600+QUIET+1)
+        complete,display=whole_words(ticks,np.zeros(len(ticks)),cores=cores)
+        self.assertEqual(complete,[(4000-PRE,7600+POST,4000)])
+        # More than 350 ms quiet really separates the next word.
+        ticks=np.arange(24000)
+        complete,_=whole_words(ticks,np.zeros(len(ticks)),cores=cores+[(16000,17600)])
+        self.assertEqual(len(complete),2)
+        # Never enroll a partial word at the left edge of the rolling buffer.
+        complete,_=whole_words(ticks,np.zeros(len(ticks)),cores=[(500,1500)])
+        self.assertEqual(complete,[])
+
+    def test_begin_and_four_class_close_score_decisions(self):
+        durations={w:.6 for w in ('LOWER','STOP','TAKE','BEGIN')}
+        result,_=classify(dict(LOWER=.3,STOP=.4,TAKE=.5,BEGIN=.9),.6,durations)
+        self.assertEqual(result,'BEGIN')
+        # Exercise the duration-assisted path with four classes, not just clear winners.
+        result,_=classify(dict(LOWER=.3,STOP=.4,TAKE=.81,BEGIN=.82),.6,durations)
+        self.assertEqual(result,'其他 / 不确定')
 
     def test_original_decision_functions_unchanged(self):
         for file, targets in [('waveform.py',{'classify','update_result'}),('watch_me_live.py',{'describe','spectrum','decide','update_result'})]:
             baseline=subprocess.check_output(['git','show',f'HEAD:throat_2514/throat_v1/{file}'],text=True)
+            # Only generalize top-two selection to an arbitrary class count.
+            if file=='waveform.py':
+                baseline=baseline.replace('best, runner_up, _ = sorted(scores, key=scores.get, reverse=True)',
+                    'best, runner_up = sorted(scores, key=scores.get, reverse=True)[:2]').replace(
+                    'first, second, _ = sorted(combined, key=combined.get, reverse=True)',
+                    'first, second = sorted(combined, key=combined.get, reverse=True)[:2]')
             current=Path(file).read_text()
             def functions(s):
                 return {n.name:ast.dump(n,include_attributes=False) for n in ast.walk(ast.parse(s)) if isinstance(n,ast.FunctionDef) and n.name in targets}
