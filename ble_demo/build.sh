@@ -20,4 +20,8 @@ for key, expected in (("VERSION_MAJOR", "3"), ("VERSION_MINOR", "4"), ("PATCHLEV
 PY
 export ZEPHYR_BASE="$sdk_dir/zephyr"
 cd "$sdk_dir"
-west build --sysbuild -p always -b xiao_ble/nrf52840 "$app_dir" -d "$app_dir/build_$role" -- -DEXTRA_CONF_FILE="$role.conf"
+cmake_args=(-DEXTRA_CONF_FILE="$role.conf")
+if [ "$role" = peripheral ]; then
+    cmake_args+=(-DEXTRA_DTC_OVERLAY_FILE="$app_dir/belayer/feedback.overlay")
+fi
+west build --sysbuild -p always -b xiao_ble/nrf52840 "$app_dir" -d "$app_dir/build_$role" -- "${cmake_args[@]}"

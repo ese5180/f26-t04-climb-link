@@ -1,0 +1,22 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+    belayer_rgb: belayer-rgb {
+        compatible = "gpio-leds";
+        red { gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>; };   /* D1 */
+        green { gpios = <&gpio0 28 GPIO_ACTIVE_HIGH>; }; /* D2 */
+        blue { gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>; };  /* D3 */
+    };
+};
+
+&i2c1 {
+    status = "okay";
+
+    belayer_haptic: drv2605@5a {
+        compatible = "ti,drv2605";
+        reg = <0x5a>;
+        actuator-mode = "ERM";
+        vib-rated-mv = <3000>;
+        vib-overdrive-mv = <3000>;
+    };
+};

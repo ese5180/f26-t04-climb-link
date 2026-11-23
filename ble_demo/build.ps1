@@ -137,6 +137,14 @@ try {
     if ($BuildRoot) {
         $buildDir = Join-Path ([IO.Path]::GetFullPath($BuildRoot)) (Split-Path $buildDir -Leaf)
     }
+    if ($Role -eq 'peripheral') {
+        $feedbackOverlay = "$PSScriptRoot/belayer/feedback.overlay".Replace('\','/')
+        if ($Fota) {
+            $cmakeArgs[1] += ";$feedbackOverlay"
+        } else {
+            $cmakeArgs += "-DEXTRA_DTC_OVERLAY_FILE=$feedbackOverlay"
+        }
+    }
     # Explicit sysbuild keeps the application/bootloader subdirectories stable.
     Push-Location $SdkDir
     try {

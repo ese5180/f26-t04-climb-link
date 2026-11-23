@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ble_transport.h"
 #include "app_commands.h"
+#include "belayer_feedback.h"
 #include "fleet_support.h"
 #include "imu_input.h"
 #ifdef CONFIG_CLIMBLINK_FOTA
@@ -86,6 +87,7 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
             /* Non-blocking pulse: keep polling BLE while the LED is on.
              * This confirms device reception, not a climber's human ACK. */
             feedback_until = k_uptime_get() + 500;
+            belayer_feedback_trigger(command);
         }
     }
 }
@@ -130,6 +132,7 @@ int main(void)
     if (!device_is_ready(console)) { return 0; }
     if (gpio_is_ready_dt(&led)) { gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE); }
     if (gpio_is_ready_dt(&feedback)) { gpio_pin_configure_dt(&feedback, GPIO_OUTPUT_INACTIVE); }
+    belayer_feedback_init();
     int console_err = uart_irq_callback_user_data_set(console, console_rx_ready, NULL);
     if (console_err) { printk("Console RX init error=%d\n", console_err); return 0; }
     uart_irq_rx_enable(console);
@@ -186,9 +189,9 @@ int main(void)
              * This blocks only main; Zephyr's BLE threads/radio keep running. */
             int64_t remaining = feedback_until - k_uptime_get();
             int32_t wait_ms = (remaining > 0 && remaining < 100) ? (int32_t)remaining : 100;
-            ble_transport_wait(wait_ms);
+            ble_transport_wait(belayer_feedback_poll(wait_ms));
         } else {
-            k_sleep(K_MSEC(10));
+            k_sleep(K_MSEC(belayer_feedback_poll(10)));
         }
     }
 }
