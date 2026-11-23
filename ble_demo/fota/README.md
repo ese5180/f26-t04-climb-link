@@ -10,7 +10,7 @@ Windows 构建脚本支持两个角色。CLIMBER 可加 `-Imu`，将 Sense 板�
 - `<ROLE>-<version>-usb-install.uf2`：对应角色的完整 USB 安装包。
 - 应用 ELF：云端诊断解析使用，不是手机 OTA payload。
 
-团队共享的固件位于仓库根目录的 [FOTA-demo-files](../../FOTA-demo-files/README.txt)，包含历史 OTA 演示包和两端的 1.0.8 集成版。
+团队共享的固件位于仓库根目录的 [firmware_releases](../../firmware_releases/README.txt)，包含历史 OTA 演示包和两端的 1.0.8 集成版。
 历史 [BELAYER 1.0.3 发布包](../releases/1.0.3/README.md) 不包含后续 Fleet/低功耗功能。
 两端使用同一团队签名密钥；签名验证不等于角色检查，手动上传必须选对角色。
 
