@@ -1,4 +1,4 @@
-# Throat_FS2514
+# waveform_acquisition
 
 XIAO throat-sensor acquisition and experimental personal LOWER matching.
 

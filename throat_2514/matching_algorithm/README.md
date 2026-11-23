@@ -30,7 +30,7 @@ Windows 使用 `py -3 -m venv .venv`，然后 `.venv\Scripts\python.exe -m pip i
 - `waveform.py`、`paired_features.py`：波形界面与原特征/分类逻辑。
 - `ts14.py`、`activity.py`：USB 数据读取与原振动核心检测。
 - `test_calibrated_live.py`：离线回归检查。
-- `../Throat_FS2514/`：保留的采样固件与队友历史工具。
+- `../waveform_acquisition/`：保留的采样固件与队友历史工具。
 
 原三口令和 WATCH ME 实验入口保留供对照，继续使用其固定模板；并非当前 2.0 采集入口。
 

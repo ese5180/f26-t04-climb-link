@@ -116,14 +116,17 @@ class EnrollmentTests(unittest.TestCase):
 
     def test_original_decision_functions_unchanged(self):
         for file, targets in [('waveform.py',{'classify','update_result'}),('watch_me_live.py',{'describe','spectrum','decide','update_result'})]:
-            baseline=subprocess.check_output(['git','show',f'HEAD:throat_2514/throat_v1/{file}'],text=True)
+            try:
+                baseline=subprocess.check_output(['git','show',f'HEAD:throat_2514/matching_algorithm/{file}'],text=True,stderr=subprocess.DEVNULL)
+            except subprocess.CalledProcessError:
+                baseline=subprocess.check_output(['git','show',f'HEAD:throat_2514/throat_v1/{file}'],text=True)
             # Only generalize top-two selection to an arbitrary class count.
             if file=='waveform.py':
                 baseline=baseline.replace('best, runner_up, _ = sorted(scores, key=scores.get, reverse=True)',
                     'best, runner_up = sorted(scores, key=scores.get, reverse=True)[:2]').replace(
                     'first, second, _ = sorted(combined, key=combined.get, reverse=True)',
                     'first, second = sorted(combined, key=combined.get, reverse=True)[:2]')
-            current=Path(file).read_text()
+            current=(Path(__file__).resolve().parent/file).read_text()
             def functions(s):
                 return {n.name:ast.dump(n,include_attributes=False) for n in ast.walk(ast.parse(s)) if isinstance(n,ast.FunctionDef) and n.name in targets}
             self.assertEqual(functions(baseline),functions(current))

@@ -6,7 +6,7 @@
 
 本阶段的目标是先把喉部传感器信号稳定采集到电脑，再尝试用个人录制的模板判断 LOWER。输入来自传感器电路，不是电脑麦克风。当前是 USB 连接电脑的实验程序，并没有把识别模型部署到 XIAO 上，也没有发送 BLE 攀岩命令。
 
-项目位置：仓库中的 `throat-sensing/Throat_FS2514/`。早期代码、原始录制和保留的模板都在这里。
+项目位置：仓库中的 `throat-sensing/waveform_acquisition/`。早期代码、原始录制和保留的模板都在这里。
 
 ## 2. 从 live voltage 开始完成的工作
 
@@ -35,7 +35,7 @@
 - 固定好传感器和导线，尽量保持佩戴位置、贴合压力一致；重新佩戴或换人后重新校准。
 - 交互窗口由 Matplotlib 自动选择本机后端。Windows 实测使用 TkAgg。
 
-Windows PowerShell 在 `Throat_FS2514` 下首次配置：
+Windows PowerShell 在 `waveform_acquisition` 下首次配置：
 
 ```powershell
 python -m venv .venv
