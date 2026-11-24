@@ -9,7 +9,7 @@ ClimbLink 固件选择说明
 
 1.0.6  CLIMBER 历史演示目标
   本目录保留的是原版 CLIMBER-1.0.6-signed.bin。在 1.0.5 的 CLIMBER 上开启
-  手机维护模式后，用这个文件演示 OTA 升级。本目录中 1.0.6 只有 CLIMBER 的 OTA 包。
+  手机维护模式后，用这个文件演示 OTA 升级。此版本仅归档 CLIMBER 的 BIN 和 ELF。
 
 1.0.8  双端集成版
   CLIMBER 含 IMU 手势输入、手机 OTA 和 Fleet。串口输入 /ota on 进入手机维护模式，
@@ -29,6 +29,21 @@ ClimbLink 固件选择说明
 怎么选文件
   *-usb-install.uf2   全新板通过电脑 USB 首次安装。一个 UF2 包含引导程序和应用。
   *-signed.bin       已支持 OTA 的板子，通过手机更新时选择对应角色的签名固件。
+  <角色>-<版本>.elf   在 nRF Cloud 的 Software → Symbol Files 上传，用于解析该固件的崩溃记录。
   例如，全新的 CLIMBER 板要做历史演示，先用 CLIMBER-1.0.5-usb-install.uf2 首装，
   再通过手机选择 CLIMBER-1.0.6-signed.bin。全新板安装当前集成版时，
   CLIMBER 选 CLIMBER-1.0.8-usb-install.uf2，BELAYER 选 BELAYER-1.1.1-usb-install.uf2。
+
+每次发布时一起归档 BIN 和 ELF
+  在清理构建目录之前，从同一次构建的 ble_demo/zephyr/ 复制 zephyr.signed.bin 和
+  zephyr.elf 到本目录，分别命名为 <角色>-<版本>-signed.bin 和 <角色>-<版本>.elf。
+  核对两者的 GNU Build ID 一致。ELF 选应用的 ble_demo/zephyr/zephyr.elf。
+
+已归档的应用符号（角色、版本和 GNU Build ID）
+  CLIMBER 1.0.5  b10767767f2af97242381b8e91385f455a0eb8b5
+  BELAYER 1.0.5  ca3dc8489f2407fe01ad913c54f4e169594fd7be
+  CLIMBER 1.0.6  9e9ab72c331bd96ef645f0d389883181ed990b83
+  CLIMBER 1.0.8  85682dea8bcc6ff4057c3c80dd296200fd6c022e
+  BELAYER 1.0.8  b209a30ec27d51497c5b5bb6cde450d83e777f6f
+  BELAYER 1.0.5 的 ELF 从团队 nRF Cloud Symbol Files 按完整 Build ID 取回。
+  BELAYER 1.1.1 已归档 BIN 和 UF2，该次构建的应用 ELF 待补。
