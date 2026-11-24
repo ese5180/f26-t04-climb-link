@@ -323,6 +323,15 @@ Memfault records the reset cause during startup and uploads a reboot event throu
 
 <!-- Evidence destination: image/fleet/business-metric.png -->
 
+## 3.7 Closing the Loop: HIL Testing + AI — CLIMBER IMU
+
+CLIMBER uses its onboard IMU to detect a double nod for wake-up and recognize
+the TAKE, SLACK, LOWER, and SAFE head gestures. The logic analyzer measures the
+IMU read interval and read duration on D0, and the recognition attempt duration
+on D1. A short D1 pulse after a successful attempt identifies the result by
+its width: 10 ms for wake-up, 20 ms for TAKE, 30 ms for SLACK, 40 ms for LOWER,
+and 50 ms for SAFE. [HIL test setup and decoding](ble_demo/hil/README.md).
+
 ## 3.7 Closing the Loop: HIL Testing + AI — Low Power
 
 Codex on Windows assisted firmware changes, build/signing, installation and PPK2
