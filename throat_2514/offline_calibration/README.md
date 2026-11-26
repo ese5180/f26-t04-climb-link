@@ -4,7 +4,7 @@
 
 ## iPhone 首次校准
 
-无需 Mac 的方式：提前安装 Adafruit **Bluefruit Connect**。到现场后可关闭 Wi-Fi 和蜂窝数据，保留蓝牙。打开 App，选择 **ClimbLink Throat → UART → Text/ASCII**。手机只传送控制和状态文本，录音、检测和模板都在板上处理。
+无需 Mac 的方式：提前安装 Adafruit **Bluefruit Connect**。到现场后可关闭 Wi-Fi 和蜂窝数据，保留蓝牙。打开 App，选择 **CLIMBER → UART → Text/ASCII**。手机只传送控制和状态文本，录音、检测和模板都在板上处理。
 
 1. 等待 `NOT Calibrated`。终端没有提示时发送 `STATUS`。
 2. 戴好贴片，保持安静，发送一次 `START`。看到 **SAY LOWER once now (1/6)** 后才说一遍，随后安静。下一次提示自动出现。

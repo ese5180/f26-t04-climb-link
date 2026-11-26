@@ -34,7 +34,7 @@ struct ThroatCalibrationApp: App {
                             Text(radio.prompt)
                             Button("扫描附近的实验板", action: radio.scan)
                             ForEach(radio.devices, id: \.identifier) { device in
-                                Button("连接 " + (device.name ?? "ClimbLink Throat") + " · " + String(device.identifier.uuidString.suffix(4))) {
+                                Button("连接 " + (device.name ?? "CLIMBER") + " · " + String(device.identifier.uuidString.suffix(4))) {
                                     radio.connect(device)
                                 }
                             }
@@ -84,7 +84,7 @@ final class CalibrationRadio: NSObject, ObservableObject, CBCentralManagerDelega
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name
-        guard name == "ClimbLink Throat", !devices.contains(where: { $0.identifier == peripheral.identifier }) else { return }
+        guard name == "CLIMBER", !devices.contains(where: { $0.identifier == peripheral.identifier }) else { return }
         devices.append(peripheral)
     }
     func connect(_ device: CBPeripheral) {
