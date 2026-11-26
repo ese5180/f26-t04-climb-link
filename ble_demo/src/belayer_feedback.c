@@ -24,6 +24,7 @@ static const uint8_t command_colors[] = {
     [APP_COMMAND_STOP] = RGB_RED,
     [APP_COMMAND_LOWER] = RGB_RED | RGB_BLUE,
     [APP_COMMAND_SAFE] = RGB_GREEN,
+    [APP_COMMAND_BEGIN] = RGB_RED | RGB_GREEN,
 };
 
 enum { FLASH_MS = 200, FLASH_PHASES = 3 };

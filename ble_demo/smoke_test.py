@@ -75,7 +75,7 @@ try:
             require(1-sender, f"received data {text} from={'CLIMBER' if sender == 0 else 'BELAYER'}\r\n", starts[1-sender])
             require_receipt(sender, starts)
     for sender in range(2):
-        for number, command in enumerate(("TAKE", "SLACK", "STOP", "LOWER", "SAFE"), 1):
+        for number, command in enumerate(("TAKE", "SLACK", "STOP", "LOWER", "SAFE", "BEGIN"), 1):
             starts = [len(s) for s in logs]
             send(sender, str(number))
             pump(.7)
@@ -83,7 +83,7 @@ try:
             require(1-sender, f"ID:{'BELAYER' if sender == 0 else 'CLIMBER'} received command {command} input={number} from={'CLIMBER' if sender == 0 else 'BELAYER'}", starts[1-sender])
             assert "received data" not in logs[1-sender][starts[1-sender]:]
             require_receipt(sender, starts)
-        for line, expected in (("/send 1", "1"), ("TAKE", "TAKE"), ("6", "6"), ("/send /status", "/status")):
+        for line, expected in (("/send 1", "1"), ("TAKE", "TAKE"), ("7", "7"), ("/send 6", "6"), ("/send /status", "/status")):
             starts = [len(s) for s in logs]
             send(sender, line)
             pump(.7)

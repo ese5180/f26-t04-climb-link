@@ -14,6 +14,11 @@
 #include <string.h>
 #include <stdlib.h>
 #include "ble_transport.h"
+#include "app_commands.h"
+#ifdef CONFIG_CLIMBLINK_THROAT
+#include <bluetooth/services/nus.h>
+#include "throat_input.h"
+#endif
 #include "peer_identity.h"
 #include "fleet_support.h"
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
@@ -79,6 +84,22 @@ static atomic_t reset_session;
  * Persist the operator's choice so a trial-image reboot can reconnect to the
  * phone. No automatic image confirmation or timeout back to business mode. */
 static atomic_t ota_mode;
+#ifdef CONFIG_CLIMBLINK_THROAT
+static atomic_t calibration_mode;
+bool throat_phone_mode(void) { return atomic_get(&calibration_mode)!=0; }
+static const struct bt_data calibration_ad[] = {
+    BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
+    BT_DATA_BYTES(BT_DATA_UUID128_ALL, BT_UUID_NUS_VAL),
+};
+#endif
+static bool phone_role(void)
+{
+#ifdef CONFIG_CLIMBLINK_THROAT
+    if(throat_phone_mode()) return true;
+#endif
+    return atomic_get(&ota_mode)!=0;
+}
+
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
 static int ota_settings_set(const char *name, size_t len,
                             settings_read_cb read_cb, void *cb_arg)
@@ -114,7 +135,7 @@ static ssize_t write_rx(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 {
     ARG_UNUSED(conn); ARG_UNUSED(attr); ARG_UNUSED(flags);
     /* A phone update session must not inject business messages. */
-    if (atomic_get(&ota_mode)) { return BT_GATT_ERR(BT_ATT_ERR_WRITE_NOT_PERMITTED); }
+    if (phone_role()) { return BT_GATT_ERR(BT_ATT_ERR_WRITE_NOT_PERMITTED); }
     if (offset) { return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET); }
     if (!enqueue(buf, len)) { return BT_GATT_ERR(BT_ATT_ERR_INSUFFICIENT_RESOURCES); }
     return len;
@@ -222,7 +243,7 @@ static bool match_ad(struct bt_data *data, void *user)
 static void found(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct net_buf_simple *ad)
 {
     ARG_UNUSED(rssi);
-    if (atomic_get(&ota_mode) || peer || (type != BT_GAP_ADV_TYPE_ADV_IND && type != BT_GAP_ADV_TYPE_ADV_DIRECT_IND)) { return; }
+    if (phone_role() || peer || (type != BT_GAP_ADV_TYPE_ADV_IND && type != BT_GAP_ADV_TYPE_ADV_DIRECT_IND)) { return; }
     bool match = false;
     bt_data_parse(ad, match_ad, &match);
     if (!match) { return; }
@@ -250,13 +271,22 @@ static void start_radio(struct k_work *work)
         /* Finish disconnecting an old-role connection before starting the new
          * radio mode. The disconnect callback schedules this worker again. */
         if (!bt_conn_get_info(peer, &info) &&
-            ((info.role == BT_CONN_ROLE_PERIPHERAL) != !!atomic_get(&ota_mode))) {
+            ((info.role == BT_CONN_ROLE_PERIPHERAL) != phone_role())) {
             bt_conn_disconnect(peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
         }
 #endif
         return;
     }
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+#ifdef CONFIG_CLIMBLINK_THROAT
+    if(throat_phone_mode()){
+        (void)bt_le_scan_stop();
+        err=bt_le_adv_start(BT_LE_ADV_CONN_FAST_1,calibration_ad,ARRAY_SIZE(calibration_ad),
+                            scan_response,ARRAY_SIZE(scan_response));
+        if(err && err!=-EALREADY) k_work_reschedule(&radio_work,K_SECONDS(1));
+        return;
+    }
+#endif
     if (atomic_get(&ota_mode)) {
         (void)bt_le_scan_stop();
         err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ota_advertising,
@@ -291,11 +321,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
     struct bt_conn_info info;
     if (bt_conn_get_info(conn, &info)) { ble_transport_disconnect(); return; }
-    if ((info.role == BT_CONN_ROLE_PERIPHERAL) != !!atomic_get(&ota_mode)) {
+    if ((info.role == BT_CONN_ROLE_PERIPHERAL) != phone_role()) {
         ble_transport_disconnect(); return;
     }
     if (info.role == BT_CONN_ROLE_PERIPHERAL) {
-        printk("OTA phone connected. Business communication is paused.\n");
+        printk("Phone connected. Business communication is paused.\n");
         return; /* The phone is not BELAYER: do not run business discovery. */
     }
 #endif
@@ -314,6 +344,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
 }
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
+#ifdef CONFIG_CLIMBLINK_THROAT
+    struct bt_conn_info info;
+    if(!bt_conn_get_info(conn,&info) && info.role==BT_CONN_ROLE_PERIPHERAL && !throat_needs_phone())
+        atomic_clear(&calibration_mode);
+#endif
     ARG_UNUSED(conn);
     atomic_clear(&ready);
     atomic_clear(&channel_ready);
@@ -348,6 +383,9 @@ static void process_identity(const struct packet *packet)
         send_identity(FRAME_ID_CONFIRM);
     } else { peer_ack_seen = true; }
     if (peer_hello_seen && peer_ack_seen && atomic_cas(&ready, 0, 1)) {
+#ifdef CONFIG_CLIMBLINK_THROAT
+        throat_link_ready();
+#endif
         printk("pair device confirmed\n");
         printk("LINK READY self=%s partner=%s\n", CONFIG_DEMO_DEVICE_ID, CONFIG_DEMO_PARTNER_ID);
     }
@@ -391,7 +429,7 @@ static void process_packet(const struct packet *packet)
     expected_chunk++;
     if (!final) { return; }
     if ((incoming_type == BLE_MESSAGE_COMMAND &&
-         (incoming_len != 1 || (uint8_t)incoming[0] < 1 || (uint8_t)incoming[0] > 5)) ||
+         (incoming_len != 1 || (uint8_t)incoming[0] < 1 || (uint8_t)incoming[0] > APP_COMMAND_BEGIN)) ||
         (incoming_type == BLE_MESSAGE_TEXT && memchr(incoming, 0, incoming_len))) {
         incoming_len = 0; expected_chunk = 0xff;
         printk("REJECTED invalid message\n"); return;
@@ -411,7 +449,7 @@ int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t l
     if (!data || !len || len > BLE_TEXT_MAX ||
         (type != BLE_MESSAGE_TEXT && type != BLE_MESSAGE_COMMAND)) { return -EINVAL; }
     if (type == BLE_MESSAGE_TEXT && memchr(data, 0, len)) { return -EINVAL; }
-    if (type == BLE_MESSAGE_COMMAND && (len != 1 || data[0] < 1 || data[0] > 5)) { return -EINVAL; }
+    if (type == BLE_MESSAGE_COMMAND && (len != 1 || data[0] < 1 || data[0] > APP_COMMAND_BEGIN)) { return -EINVAL; }
     if (!atomic_get(&ready)) { return -ENOTCONN; }
     if (pending) { return -EBUSY; }
     uint32_t id = ++next_id;
@@ -456,9 +494,41 @@ void ble_transport_disconnect(void)
 bool ble_transport_ota_command(const char *line)
 {
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+#ifdef CONFIG_CLIMBLINK_THROAT
+    if(!strcmp(line,"/cal on") || !strcmp(line,"/cal off")){
+        if(pending || atomic_get(&ota_mode)){ printk("Finish pending delivery or exit /ota mode first.\n"); return true; }
+        bool enable=!strcmp(line,"/cal on");
+        if(atomic_set(&calibration_mode,enable)!=enable){
+            atomic_clear(&ready);
+            atomic_set(&reset_session,1);
+            if(peer) ble_transport_disconnect();
+            else { (void)bt_le_adv_stop(); k_work_reschedule(&radio_work,K_NO_WAIT); }
+        }
+        return true;
+    }
+    if(throat_phone_mode() && !strcmp(line,"/ota on")){
+        printk("Exit /cal mode first.\n"); return true;
+    }
+#endif
     if (strcmp(line, "/ota") && strcmp(line, "/ota on") && strcmp(line, "/ota off")) {
         return false;
     }
+#ifdef CONFIG_CLIMBLINK_THROAT
+    if(!strcmp(line,"/cal on") || !strcmp(line,"/cal off")){
+        if(pending || atomic_get(&ota_mode)){ printk("Finish pending delivery or exit /ota mode first.\n"); return true; }
+        bool enable=!strcmp(line,"/cal on");
+        if(atomic_set(&calibration_mode,enable)!=enable){
+            atomic_clear(&ready);
+            atomic_set(&reset_session,1);
+            if(peer) ble_transport_disconnect();
+            else { (void)bt_le_adv_stop(); k_work_reschedule(&radio_work,K_NO_WAIT); }
+        }
+        return true;
+    }
+    if(throat_phone_mode() && !strcmp(line,"/ota on")){
+        printk("Exit /cal mode first.\n"); return true;
+    }
+#endif
     if (strcmp(line, "/ota")) {
         if (pending) {
             printk("OTA mode unchanged: wait for the pending command to finish.\n");
@@ -469,6 +539,9 @@ bool ble_transport_ota_command(const char *line)
         if (err) { printk("Unable to save OTA mode (error %d).\n", err); return true; }
         if (atomic_get(&ota_mode) != enabled) {
             atomic_set(&ota_mode, enabled);
+#ifdef CONFIG_CLIMBLINK_THROAT
+            if(!enabled && throat_needs_phone()) atomic_set(&calibration_mode,1);
+#endif
             atomic_clear(&ready);
             atomic_clear(&channel_ready);
             atomic_set(&reset_session, 1);
@@ -504,6 +577,9 @@ int ble_transport_init(ble_receive_cb callback)
     if (err) { printk("Unable to restore Bluetooth pairing settings (error %d).\n", err); }
     else { printk("Bluetooth pairing settings loaded.\n"); }
     if (err) { return err; }
+#endif
+#ifdef CONFIG_CLIMBLINK_THROAT
+    atomic_set(&calibration_mode,throat_needs_phone() && !atomic_get(&ota_mode));
 #endif
     k_work_reschedule(&radio_work, K_NO_WAIT);
     return 0;

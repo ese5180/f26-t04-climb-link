@@ -31,3 +31,7 @@ config CLIMBLINK_IMU
     depends on DEMO_CENTRAL
     depends on SENSOR && GPIO
     default n
+
+config CLIMBLINK_THROAT
+    bool "Onboard throat command recognition"
+    depends on DEMO_CENTRAL && CLIMBLINK_FOTA && !CLIMBLINK_IMU

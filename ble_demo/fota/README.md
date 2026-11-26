@@ -10,7 +10,7 @@ Windows 构建脚本支持两个角色。CLIMBER 可加 `-Imu`，将 Sense 板�
 - `<ROLE>-<version>-usb-install.uf2`：对应角色的完整 USB 安装包。
 - 应用 ELF：云端诊断解析使用，不是手机 OTA payload。
 
-团队共享的固件位于仓库根目录的 [firmware_releases](../../firmware_releases/README.txt)，包含历史 OTA 演示包和两端的 1.0.8 集成版。
+团队共享的固件位于仓库根目录的 [firmware_releases](../../firmware_releases/README.txt)，包含历史 OTA 演示包和两端的 1.1.2 语音集成版。
 历史 [BELAYER 1.0.3 发布包](../releases/1.0.3/README.md) 不包含后续 Fleet/低功耗功能。
 两端使用同一团队签名密钥；签名验证不等于角色检查，手动上传必须选对角色。
 
@@ -64,7 +64,14 @@ $version = "1.0.8"    # Example only: use a new version for a new release
 | CLIMBER | `build_cf_<version>_ota` |
 | CLIMBER 加 IMU | `build_cf_<version>_ota_imu` |
 
-手机使用该目录下 `ble_demo/zephyr/zephyr.signed.bin`。
+每次构建发布版后，在清理或复用构建目录前，将同一应用目录 `ble_demo/zephyr/` 下的两个产物一起复制到 [firmware_releases](../../firmware_releases/README.txt)。
+
+| 构建产物 | 归档文件名 | 云端用途 |
+|---|---|---|
+| `zephyr.signed.bin` | `<ROLE>-<version>-signed.bin` | OTA Releases，手机下发给对应角色 |
+| `zephyr.elf` | `<ROLE>-<version>.elf` | Software → Symbol Files，解析该次构建的崩溃记录 |
+
+按角色分别归档，并核对 BIN 和应用 ELF 的 GNU Build ID 一致。
 不带 Fleet 的构建不会保留云端诊断/更新元数据功能。
 
 ## 首次 USB 安装 MCUboot

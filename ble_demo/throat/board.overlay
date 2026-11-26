@@ -1,0 +1,15 @@
+/* Register both CDC functions: text console first, read-only THM2 second. */
+/ {
+    chosen { zephyr,shell-uart = &throat_monitor; };
+};
+&flash0 {
+    partitions {
+        throat_partition: partition@c0000 {
+            label = "throat-model";
+            reg = <0xc0000 0x8000>;
+        };
+    };
+};
+&zephyr_udc0 {
+    throat_monitor: throat_monitor { compatible = "zephyr,cdc-acm-uart"; };
+};
