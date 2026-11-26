@@ -10,9 +10,12 @@
 #include "belayer_feedback.h"
 #include "fleet_support.h"
 #include "imu_input.h"
+#ifdef CONFIG_CLIMBLINK_THROAT
+#include "throat_input.h"
+#endif
 #ifdef CONFIG_CLIMBLINK_FOTA
 #include "fota_support.h"
-#ifndef CONFIG_DEMO_CENTRAL
+#ifndef CONFIG_CLIMBLINK_IMU
 #include <hal/nrf_power.h>
 #include <zephyr/sys/reboot.h>
 #endif
@@ -97,9 +100,9 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 }
 static void input_line(const char *line)
 {
-#if defined(CONFIG_CLIMBLINK_FOTA) && !defined(CONFIG_DEMO_CENTRAL)
+#if defined(CONFIG_CLIMBLINK_FOTA) && !defined(CONFIG_CLIMBLINK_IMU)
     if (!strcmp(line, "/bootloader status")) {
-        printk("BOOTLOADER role=BELAYER layout=fota uf2=1\n");
+        printk("BOOTLOADER role=%s layout=fota uf2=1\n", CONFIG_DEMO_DEVICE_ID);
         return;
     }
     if (!strcmp(line, "/bootloader")) {
@@ -122,7 +125,7 @@ static void input_line(const char *line)
 #ifdef CONFIG_CLIMBLINK_FOTA
     if (fota_command(line)) { return; }
 #endif
-    /* Local slash commands never go over the radio. Numbers 1-5 are typed
+    /* Local slash commands never go over the radio. Numbers 1-6 are typed
      * business commands; /send escapes a number into ordinary text. */
     if (!strcmp(line, "/status")) {
         printk("current device id: %s\n", CONFIG_DEMO_DEVICE_ID);
@@ -132,7 +135,7 @@ static void input_line(const char *line)
         return;
     }
     if (!strcmp(line, "/disconnect")) { ble_transport_disconnect(); return; }
-    if (line[0] >= '1' && line[0] <= '5' && line[1] == 0) {
+    if (line[0] >= '1' && line[0] <= '6' && line[1] == 0) {
         unsigned int input = line[0] - '0';
         enum app_command command;
         app_command_from_input(input, &command);
@@ -158,6 +161,10 @@ int main(void)
     int console_err = uart_irq_callback_user_data_set(console, console_rx_ready, NULL);
     if (console_err) { printk("Console RX init error=%d\n", console_err); return 0; }
     uart_irq_rx_enable(console);
+#ifdef CONFIG_CLIMBLINK_THROAT
+    int throat_err = throat_start();
+    if (throat_err) { printk("Throat initialization failed: %d\n", throat_err); return throat_err; }
+#endif
     int err = ble_transport_init(received);
     if (err) { printk("BT init error=%d\n", err); return 0; }
 #ifdef CONFIG_CLIMBLINK_FOTA
@@ -171,6 +178,9 @@ int main(void)
          * All business sends and receive callbacks share this main thread. */
         ble_transport_poll();
         imu_input_poll();
+#ifdef CONFIG_CLIMBLINK_THROAT
+        throat_poll();
+#endif
         fleet_poll();
 #ifdef CONFIG_CLIMBLINK_FOTA
         fota_poll();

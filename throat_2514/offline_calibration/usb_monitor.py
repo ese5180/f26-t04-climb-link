@@ -61,12 +61,30 @@ def packets(buffer):
         yield kind, tick, payload
 
 
-def select_port():
-    # This lab device has Zephyr VID 2FE3. The stream magic verifies firmware.
+def open_waveform_port():
     ports = [p for p in list_ports.comports() if p.vid == 0x2fe3]
-    if len(ports) != 1:
-        raise ValueError("Specify the board with --port COMx. Candidates: " + ", ".join(p.device for p in ports))
-    return ports[0].device
+    # The integrated board registers the THM2 CDC interface after its console.
+    preferred = [p for p in ports if (p.location or "").endswith(".2")]
+    paired = {p.serial_number for p in preferred if p.serial_number}
+    candidates = preferred + [p for p in ports if p not in preferred and p.serial_number not in paired]
+    for port in candidates:
+        link = None
+        try:
+            link = serial.Serial(port.device, 115200, timeout=0.05)
+            data = bytearray()
+            deadline = time.monotonic() + 0.6
+            while time.monotonic() < deadline:
+                data.extend(link.read(512))
+                if any(kind == 1 for kind, _, _ in packets(data)):
+                    link.timeout = 0
+                    result, link = link, None  # Transfer the verified open handle to the viewer.
+                    return result
+        except OSError:
+            pass  # A busy or disconnected candidate must not hide the next device.
+        finally:
+            if link is not None:
+                link.close()
+    raise ValueError("Waiting for a free THM2 waveform port...")
 
 
 def main():
@@ -92,7 +110,8 @@ def main():
         now = time.monotonic()
         if link is None and now >= retry:
             try:
-                link = serial.Serial(args.port or select_port(),115200,timeout=0)
+                link = serial.Serial(args.port,115200,timeout=0) if args.port else open_waveform_port()
+                root.title(f"ClimbLink · Live Waveform ({link.port})")
                 buf.clear(); blocks.clear(); markers.clear(); preview = None
                 status.set("Waiting for board data...")
                 last_data = now

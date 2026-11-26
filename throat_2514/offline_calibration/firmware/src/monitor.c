@@ -5,7 +5,11 @@
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/crc.h>
 #include <string.h>
+#ifdef CONFIG_CLIMBLINK_THROAT
+static const struct device *usb=DEVICE_DT_GET(DT_NODELABEL(throat_monitor));
+#else
 static const struct device *usb=DEVICE_DT_GET(DT_NODELABEL(board_cdc_acm_uart));
+#endif
 struct packet {uint16_t len; uint8_t data[18+2*BLOCK+4];};
 K_MSGQ_DEFINE(tx,sizeof(struct packet),12,4);
 static bool enabled;

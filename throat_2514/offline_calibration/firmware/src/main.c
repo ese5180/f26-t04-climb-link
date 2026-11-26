@@ -14,6 +14,24 @@
 #include "voice.h"
 #include "window.h"
 #include "monitor.h"
+#ifdef CONFIG_CLIMBLINK_THROAT
+#include "throat_input.h"
+#include "ble_transport.h"
+#include "app_commands.h"
+#include <zephyr/sys/crc.h>
+#define MODEL_PART throat_partition
+static atomic_t model_available;
+struct voice_result {
+    int64_t core_tick;
+    enum app_command command;
+};
+K_MSGQ_DEFINE(voice_events, sizeof(struct voice_result), 2, 8);
+static int64_t business_start_tick; /* accessed only on the BLE main thread */
+static atomic_t enrolling;
+
+#else
+#define MODEL_PART storage_partition
+#endif
 
 #include <bluetooth/services/nus.h>
 #include <stdio.h>
@@ -24,7 +42,13 @@ enum { START=1, ARM, CANCEL, MODEL_ID=0x5414, FORMAT=0x54430002 };
 static atomic_t pending, lost, subscribed, refresh;
 static bool running;
 static const char *const words[]={"LOWER","STOP","TAKE","BEGIN"};
-static struct model current, draft;
+static struct model current;
+#ifdef CONFIG_CLIMBLINK_THROAT
+static struct { struct model model; uint32_t crc; } record;
+#define draft record.model
+#else
+static struct model draft;
+#endif
 static float durations[REPS];
 static struct nvs_fs fs;
 static bool trained;
@@ -79,6 +103,9 @@ static void publish(void)
 }
 static void receive(struct bt_conn *conn,const uint8_t *data,uint16_t len)
 {
+#ifdef CONFIG_CLIMBLINK_THROAT
+    if(!throat_phone_mode()) return;
+#endif
     while(len && (data[len-1]=='\r' || data[len-1]=='\n' || data[len-1]==' ')) len--;
     int cmd=0;
     if(len==5 && !strncasecmp((const char *)data,"START",5)) cmd=START;
@@ -93,6 +120,7 @@ static void subscription(enum bt_nus_send_status status)
     atomic_set(&refresh,1);
 }
 static struct bt_nus_cb nus_callbacks={.received=receive,.send_enabled=subscription};
+#ifndef CONFIG_CLIMBLINK_THROAT
 static const struct bt_data ad[]={BT_DATA_BYTES(BT_DATA_FLAGS,BT_LE_AD_GENERAL|BT_LE_AD_NO_BREDR),
                                   BT_DATA_BYTES(BT_DATA_UUID128_ALL,BT_UUID_NUS_VAL)};
 static const struct bt_data sd[]={BT_DATA(BT_DATA_NAME_COMPLETE,CONFIG_BT_DEVICE_NAME,sizeof(CONFIG_BT_DEVICE_NAME)-1)};
@@ -100,36 +128,56 @@ static void advertise(struct k_work *w){
     bt_le_adv_start(BT_LE_ADV_CONN_FAST_2,ad,ARRAY_SIZE(ad),sd,ARRAY_SIZE(sd));
 }
 K_WORK_DEFINE(adv_work,advertise);
+#endif
 static void disconnected(struct bt_conn *conn,uint8_t why){ atomic_clear(&subscribed); atomic_set(&lost,1); }
+#ifdef CONFIG_CLIMBLINK_THROAT
+BT_CONN_CB_DEFINE(throat_callbacks)={.disconnected=disconnected};
+#else
 static void recycled(void){ k_work_submit(&adv_work); }
 BT_CONN_CB_DEFINE(callbacks)={.disconnected=disconnected,.recycled=recycled};
 
+#endif
+
 static int load_model(void)
 {
-    fs.flash_device=PARTITION_DEVICE(storage_partition);
-    fs.offset=PARTITION_OFFSET(storage_partition);
+    fs.flash_device=PARTITION_DEVICE(MODEL_PART);
+    fs.offset=PARTITION_OFFSET(MODEL_PART);
     struct flash_pages_info info;
     if(!device_is_ready(fs.flash_device)) return -ENODEV;
     int err=flash_get_page_info_by_offs(fs.flash_device,fs.offset,&info);
     if(err) return err;
     fs.sector_size=2*info.size;
-    fs.sector_count=PARTITION_SIZE(storage_partition)/fs.sector_size;
+    fs.sector_count=PARTITION_SIZE(MODEL_PART)/fs.sector_size;
     if((err=nvs_mount(&fs))) return err;
+#ifdef CONFIG_CLIMBLINK_THROAT
+    int n=nvs_read(&fs,MODEL_ID,&record,sizeof(record));
+    if(n==-ENOENT) return 0;
+    if(n!=sizeof(record) || record.model.format!=FORMAT ||
+       record.crc!=crc32_ieee((const uint8_t *)&draft,sizeof(draft))) return -EINVAL;
+    current=draft;
+#else
     int n=nvs_read(&fs,MODEL_ID,&current,sizeof(current));
     if(n==-ENOENT) return 0;
     if(n>=0 && current.format!=FORMAT) return 0;
     if(n!=sizeof(current)) return -EINVAL;
+#endif
     trained=true;
     return 0;
 }
 static void handle(int cmd)
 {
     if(cmd==START && (phase==PH_EMPTY || phase==PH_IDLE)){
+#ifdef CONFIG_CLIMBLINK_THROAT
+        atomic_set(&enrolling,1);
+#endif
         memset(&draft,0,sizeof(draft)); draft.format=FORMAT;
         total=0; phase=PH_GUIDE; reason=OK; running=true; deadline=k_uptime_get()+1300;
     } else if(cmd==ARM && phase==PH_GUIDE){
         running=true; marker_left=marker_right=-1; phase=PH_SETTLE; reason=OK; deadline=k_uptime_get()+750;
     } else if(cmd==CANCEL && phase>=PH_GUIDE && phase<=PH_LISTEN){
+#ifdef CONFIG_CLIMBLINK_THROAT
+        atomic_clear(&enrolling);
+#endif
         total=0; phase=trained?PH_IDLE:PH_EMPTY; reason=CANCELLED; marker_left=marker_right=-1;
     }
     publish();
@@ -142,7 +190,14 @@ static void accepted(const float *v)
     total++; phase=PH_GUIDE; reason=ACCEPTED;
     if(total==WORDS*REPS){
         /* One CRC-protected record; the old model stays active until commit. */
+#ifdef CONFIG_CLIMBLINK_THROAT
+        record.crc=crc32_ieee((const uint8_t *)&draft,sizeof(draft));
+        int n=nvs_write(&fs,MODEL_ID,&record,sizeof(record));
+        if(n>=0) atomic_set(&model_available,1);
+        atomic_clear(&enrolling);
+#else
         int n=nvs_write(&fs,MODEL_ID,&draft,sizeof(draft));
+#endif
         if(n<0){phase=trained?PH_IDLE:PH_EMPTY; reason=STORAGE;}
         else {current=draft; trained=true; phase=PH_IDLE; reason=SAVED; last=255; last_end=marker_right;}
         total=0;
@@ -169,10 +224,40 @@ static void acquire(void *a,void *b,void *c){
     }
 }
 K_THREAD_DEFINE(acquisition,2048,acquire,NULL,NULL,NULL,2,0,0);
+#ifdef CONFIG_CLIMBLINK_THROAT
+K_SEM_DEFINE(start_dsp,0,1);
+bool throat_needs_phone(void) { return !atomic_get(&model_available) || atomic_get(&enrolling); }
+int throat_start(void)
+{
+    int err=load_model();
+    if(err) reason=STORAGE;
+    atomic_set(&model_available,trained);
+    int nus_err=bt_nus_init(&nus_callbacks);
+    if(nus_err) return nus_err;
+    k_sem_give(&start_dsp);
+    return 0;
+}
+void throat_link_ready(void)
+{
+    business_start_tick=k_ticks_to_us_floor64(k_uptime_ticks())/125;
+}
+void throat_poll(void)
+{
+    struct voice_result event;
+    if(k_msgq_get(&voice_events,&event,K_NO_WAIT)) return;
+    if(!ble_transport_ready() || event.core_tick<business_start_tick) return;
+    int err=app_send_command(event.command);
+    printk("VOICE %s %s err=%d\n",app_command_name(event.command),err?"unsent":"sent",err);
+}
+static void throat_run(void *a,void *b,void *c)
+{
+    k_sem_take(&start_dsp,K_FOREVER);
+#else
 int main(void)
 {
     int err=load_model();
     reason=err?STORAGE:OK;
+#endif
     const struct adc_channel_cfg cfg={.gain=ADC_GAIN_1_6,.reference=ADC_REF_INTERNAL,
         .acquisition_time=ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS,10),.channel_id=0,
         .input_positive=NRF_SAADC_AIN0};
@@ -180,8 +265,10 @@ int main(void)
     phase=reason==OK?(trained?PH_IDLE:PH_EMPTY):PH_FAULT;
     bool led_ready=gpio_is_ready_dt(&led) && !gpio_pin_configure_dt(&led,GPIO_OUTPUT_INACTIVE);
     voice_init(); publish();
+#ifndef CONFIG_CLIMBLINK_THROAT
     if(bt_nus_init(&nus_callbacks) || bt_enable(NULL)) return 1;
     k_work_submit(&adv_work);
+#endif
     float feature[DIM];
     struct batch frame; int64_t next_analysis=0;
     monitor_init();
@@ -191,6 +278,9 @@ int main(void)
             atomic_clear(&pending); running=false; next_reminder=0;
             if(phase==PH_SETTLE || phase==PH_LISTEN){phase=PH_GUIDE; reason=RETRY; publish();}
         }
+#ifdef CONFIG_CLIMBLINK_THROAT
+        if(atomic_get(&enrolling) && !throat_phone_mode()) handle(CANCEL);
+#endif
         int cmd=atomic_set(&pending,0);
         if(cmd) handle(cmd); else if(atomic_set(&refresh,0)) publish();
         if(phase==PH_GUIDE && running && atomic_get(&subscribed) && k_uptime_get()>=deadline) handle(ARM);
@@ -235,6 +325,14 @@ int main(void)
             last_end=s.right;
             if(!valid) continue;
             int w=voice_match(&current,feature);
+#ifdef CONFIG_CLIMBLINK_THROAT
+            static const enum app_command commands[]={APP_COMMAND_LOWER,APP_COMMAND_STOP,APP_COMMAND_TAKE,APP_COMMAND_BEGIN};
+            if(w>=0 && ble_transport_ready() && !throat_phone_mode()){
+                struct voice_result event={.core_tick=s.core,.command=commands[w]};
+                if(!k_msgq_put(&voice_events,&event,K_NO_WAIT)) ble_transport_wake();
+                else printk("VOICE unsent: input busy\n");
+            }
+#endif
             last=w<0?254:w;publish();
             if(led_ready && w>=0){gpio_pin_set_dt(&led,1);led_until=k_uptime_get()+250;}
         }
@@ -242,5 +340,10 @@ int main(void)
             phase=PH_GUIDE;reason=TIMEOUT;deadline=k_uptime_get()+1500;publish();
         }
     }
+#ifdef CONFIG_CLIMBLINK_THROAT
+}
+K_THREAD_DEFINE(throat_worker,6144,throat_run,NULL,NULL,NULL,8,0,0);
+#else
     return 0;
 }
+#endif

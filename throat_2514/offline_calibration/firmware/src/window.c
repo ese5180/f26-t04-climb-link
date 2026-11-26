@@ -4,7 +4,8 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-enum { PAD=27, CHUNK=256, FRAMES=WINDOW/HOP+1 };
+#include "scratch.h"
+union throat_scratch throat_scratch;
 static int16_t ring[WINDOW];
 static int count,head;
 static int64_t end_tick=-1;
@@ -42,7 +43,7 @@ static const float sos[4][5]={
  {.03118583f,.06237165f,.03118583f,-.51151458f,.10938507f},
  {1,2,1,-.59654357f,.51499229f},{1,-2,1,-1.86302295f,.86866980f},
  {1,-2,1,-1.94637081f,.95137240f}};
-typedef struct {float z[4][2];} filter;
+
 static filter initial(float x){
     filter f={{{.1774602f*x,.00836307f*x},{.70004283f*x,-.25932173f*x},
                {-.90868885f*x,.90868885f*x},{0,0}}};
@@ -55,8 +56,6 @@ static float step(filter *f,float x){
     }
     return x;
 }
-static filter checkpoints[(WINDOW+2*PAD)/CHUNK+1];
-static float tmp[CHUNK], energy[FRAMES],rms[FRAMES],sorted[FRAMES];
 static int cmp(const void *a,const void *b){
     float x=*(const float *)a,y=*(const float *)b;return (x>y)-(x<y);
 }
@@ -74,6 +73,9 @@ static int emit(int64_t a,int64_t b,int64_t first,struct span *out,int used,int 
 static int64_t display_left=-1;
 int64_t window_display_left(void){return display_left;}
 int window_spans(struct span *out,int cap,int64_t *last_display_end){
+    filter *checkpoints=throat_scratch.segment.checkpoints;
+    float *tmp=throat_scratch.segment.tmp, *energy=throat_scratch.segment.energy;
+    float *rms=throat_scratch.segment.rms, *sorted=throat_scratch.segment.sorted;
     *last_display_end=display_left=-1;
     if(count<4000) return 0;
     int64_t first=window_first();
@@ -91,7 +93,7 @@ int window_spans(struct span *out,int cap,int64_t *last_display_end){
         last=step(&f,padded(i,n,base));
     }
     filter reverse=initial(last);
-    memset(energy,0,sizeof(energy));
+    memset(energy,0,sizeof(throat_scratch.segment.energy));
     for(int block=(ext-1)/CHUNK;block>=0;block--){
         int start=block*CHUNK,len=ext-start;
         if(len>CHUNK) len=CHUNK;

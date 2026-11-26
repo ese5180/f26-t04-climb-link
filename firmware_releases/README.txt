@@ -1,7 +1,7 @@
 ClimbLink 固件选择说明
 
 做 OTA 演示时，用 CLIMBER 1.0.5 作为起点，升级到 CLIMBER 1.0.6。
-使用当前集成功能时，CLIMBER 选 1.0.8，BELAYER 选 1.1.1，并按板子的角色选文件。
+使用板端语音识别时，CLIMBER 和 BELAYER 都选 1.1.2，并按板子的角色选文件。
 
 1.0.5  历史演示起点
   CLIMBER 和 BELAYER 各有自己的 OTA 包和 USB 首装包。CLIMBER 1.0.5 是演示
@@ -26,13 +26,20 @@ ClimbLink 固件选择说明
   装入 1.1.1 后，后续 USB 更新可用 ble_demo/fota/flash_belayer.py
   通过串口让板子进入 UF2 模式。脚本用法见 ble_demo/fota/README.md。
 
+1.1.2  板端语音校准与识别
+  CLIMBER 通过手机蓝牙 UART 引导校准，在板上保存模板并识别 LOWER、STOP、
+  TAKE、BEGIN。UNKNOWN 仅在本地显示。此构建关闭 IMU 手势输入，保留 Fleet 和 OTA。
+  BELAYER 新增 BEGIN（协议值 6）的接收、反馈与 ACK，保留原有指令和低功耗控制。
+  同一集成方案此前以测试版本号 1.2.0 验证了语音发送和对端接收。测试中
+  CLIMBER USB 命令口能接收输入，但文字回显异常。1.1.2 发布包尚未上板复测。
+
 怎么选文件
   *-usb-install.uf2   全新板通过电脑 USB 首次安装。一个 UF2 包含引导程序和应用。
   *-signed.bin       已支持 OTA 的板子，通过手机更新时选择对应角色的签名固件。
   <角色>-<版本>.elf   在 nRF Cloud 的 Software → Symbol Files 上传，用于解析该固件的崩溃记录。
   例如，全新的 CLIMBER 板要做历史演示，先用 CLIMBER-1.0.5-usb-install.uf2 首装，
   再通过手机选择 CLIMBER-1.0.6-signed.bin。全新板安装当前集成版时，
-  CLIMBER 选 CLIMBER-1.0.8-usb-install.uf2，BELAYER 选 BELAYER-1.1.1-usb-install.uf2。
+  CLIMBER 选 CLIMBER-1.1.2-usb-install.uf2，BELAYER 选 BELAYER-1.1.2-usb-install.uf2。
 
 每次发布时一起归档 BIN 和 ELF
   在清理构建目录之前，从同一次构建的 ble_demo/zephyr/ 复制 zephyr.signed.bin 和
@@ -45,5 +52,7 @@ ClimbLink 固件选择说明
   CLIMBER 1.0.6  9e9ab72c331bd96ef645f0d389883181ed990b83
   CLIMBER 1.0.8  85682dea8bcc6ff4057c3c80dd296200fd6c022e
   BELAYER 1.0.8  b209a30ec27d51497c5b5bb6cde450d83e777f6f
+  CLIMBER 1.1.2  e9846d2030fb9506332f724bb82f5628a0358c77
+  BELAYER 1.1.2  7cb4bd4bb711b894226b0360a0c5e71e8d9eb75d
   BELAYER 1.0.5 的 ELF 从团队 nRF Cloud Symbol Files 按完整 Build ID 取回。
   BELAYER 1.1.1 已归档 BIN 和 UF2，该次构建的应用 ELF 待补。

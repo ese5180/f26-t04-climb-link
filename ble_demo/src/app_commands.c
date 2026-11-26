@@ -4,19 +4,20 @@
 #include "ble_transport.h"
 const char *app_command_name(enum app_command command)
 {
-    /* Wire values are the enum numbers 1-5, not these printable names. */
+    /* Wire values are the enum numbers 1-6, not these printable names. */
     switch (command) {
     case APP_COMMAND_TAKE: return "TAKE";
     case APP_COMMAND_SLACK: return "SLACK";
     case APP_COMMAND_STOP: return "STOP";
     case APP_COMMAND_LOWER: return "LOWER";
+    case APP_COMMAND_BEGIN: return "BEGIN";
     case APP_COMMAND_SAFE: return "SAFE";
     default: return NULL;
     }
 }
 int app_command_from_input(unsigned int input, enum app_command *command)
 {
-    if (!command || input < 1 || input > 5) { return -EINVAL; }
+    if (!command || input < 1 || input > APP_COMMAND_BEGIN) { return -EINVAL; }
     *command = (enum app_command)input;
     return 0;
 }

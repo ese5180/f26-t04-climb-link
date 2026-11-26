@@ -2,17 +2,18 @@
 #include "window.h"
 #include <math.h>
 #include <string.h>
-enum { FFT=256, BINS=55, MAX_SPECTRA=WINDOW/HOP+2 };
+#include "scratch.h"
+enum { FFT=256 };
 static int64_t origin;
 static float duration_s;
 float voice_duration(void){return duration_s;}
 static float win[FFT],tw_re[FFT/2],tw_im[FFT/2],re[FFT],im[FFT];
-static float bands[MAX_SPECTRA][BANDS],noise[BINS][24];
+
 static unsigned reverse[FFT];
-static uint16_t hist[4096];
+
 static float order_value(int64_t start,int n,int rank){
     int value=0;
-    while(value<4095 && rank>=hist[value]) rank-=hist[value++];
+    while(value<4095 && rank>=throat_scratch.histogram[value]) rank-=throat_scratch.histogram[value++];
     int integral=0;
     for(int j=0;j<n;j++) integral+=(window_sample(start+j)==value);
     if(integral>rank) return value;
@@ -29,8 +30,8 @@ static float order_value(int64_t start,int n,int rank){
     return hi;
 }
 static float sample_median(int64_t start,int n){
-    memset(hist,0,sizeof(hist));
-    for(int j=0;j<n;j++) hist[(int)window_sample(start+j)]++;
+    memset(throat_scratch.histogram,0,sizeof(throat_scratch.histogram));
+    for(int j=0;j<n;j++) throat_scratch.histogram[(int)window_sample(start+j)]++;
     return .5f*(order_value(start,n,(n-1)/2)+order_value(start,n,n/2));
 }
 void voice_init(void)
@@ -101,11 +102,11 @@ bool voice_extract(int64_t left,int64_t right,bool enroll,float *v){
         int pos=f*HOP;
         if(!((pos>=128 && pos<520) || (pos>n-520 && pos<n-128))) continue;
         spectrum(pos,n,mean);
-        for(int k=0;k<BINS;k++) noise[k][quiet_frames]=re[k+3]*re[k+3]+im[k+3]*im[k+3];
+        for(int k=0;k<BINS;k++) throat_scratch.background[k][quiet_frames]=re[k+3]*re[k+3]+im[k+3]*im[k+3];
         quiet_frames++;
     }
     if(!quiet_frames) return false;
-    for(int k=0;k<BINS;k++) floor[k]=voice_median(noise[k],quiet_frames);
+    for(int k=0;k<BINS;k++) floor[k]=voice_median(throat_scratch.background[k],quiet_frames);
     duration_s=(n-1600)/8000.f;
     for(int f=0;f<frames;f++){
         spectrum(f*HOP,n,mean);
@@ -115,7 +116,7 @@ bool voice_extract(int64_t left,int64_t right,bool enroll,float *v){
             for(int j=0;j<(b<7?5:4);j++,k++){
                 p+=fmaxf(0,re[k+3]*re[k+3]+im[k+3]*im[k+3]-floor[k]);
             }
-            bands[f][b]=p; peak=fmaxf(peak,p);
+            throat_scratch.band_power[f][b]=p; peak=fmaxf(peak,p);
         }
     }
     peak=fmaxf(peak,0.0212097f);
@@ -124,8 +125,8 @@ bool voice_extract(int64_t left,int64_t right,bool enroll,float *v){
         int a=x/(STEPS-1), b=a+1<frames?a+1:a;
         float blend=(x%(STEPS-1))/(float)(STEPS-1);
         for(int k=0;k<BANDS;k++){
-            float p=log1pf(100*bands[a][k]/peak);
-            float q=log1pf(100*bands[b][k]/peak);
+            float p=log1pf(100*throat_scratch.band_power[a][k]/peak);
+            float q=log1pf(100*throat_scratch.band_power[b][k]/peak);
             float value=p+(q-p)*blend;
             v[k*STEPS+t]=value; norm+=value*value;
         }
