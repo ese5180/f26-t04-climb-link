@@ -18,6 +18,8 @@
 #include "throat_input.h"
 #include "ble_transport.h"
 #include "app_commands.h"
+#include "fleet_support.h"
+#include "voice_confirmation.h"
 #include <zephyr/sys/crc.h>
 #define MODEL_PART throat_partition
 static atomic_t model_available;
@@ -55,8 +57,10 @@ static bool trained;
 static uint8_t phase,reason,total,last=255;
 static int64_t deadline;
 static const struct device *adc=DEVICE_DT_GET(DT_NODELABEL(adc));
+#ifndef CONFIG_CLIMBLINK_THROAT
 static const struct gpio_dt_spec led=GPIO_DT_SPEC_GET(DT_ALIAS(led0),gpios);
 static int64_t led_until;
+#endif
 
 static int64_t marker_left=-1,marker_right=-1,armed_tick=-1,last_end=-1;
 static int64_t next_reminder;
@@ -244,10 +248,12 @@ void throat_link_ready(void)
 void throat_poll(void)
 {
     struct voice_result event;
-    if(k_msgq_get(&voice_events,&event,K_NO_WAIT)) return;
-    if(!ble_transport_ready() || event.core_tick<business_start_tick) return;
-    int err=app_send_command(event.command);
-    printk("VOICE %s %s err=%d\n",app_command_name(event.command),err?"unsent":"sent",err);
+    if(!k_msgq_get(&voice_events,&event,K_NO_WAIT) &&
+       ble_transport_ready() && event.core_tick>=business_start_tick) {
+        /* The waveform timebase is 8 kHz, with eight ticks per millisecond. */
+        voice_confirmation_offer(event.command, event.core_tick / 8);
+    }
+    voice_confirmation_poll();
 }
 static void throat_run(void *a,void *b,void *c)
 {
@@ -263,7 +269,9 @@ int main(void)
         .input_positive=NRF_SAADC_AIN0};
     if(!device_is_ready(adc) || adc_channel_setup(adc,&cfg)) reason=ADC_ERROR;
     phase=reason==OK?(trained?PH_IDLE:PH_EMPTY):PH_FAULT;
+#ifndef CONFIG_CLIMBLINK_THROAT
     bool led_ready=gpio_is_ready_dt(&led) && !gpio_pin_configure_dt(&led,GPIO_OUTPUT_INACTIVE);
+#endif
     voice_init(); publish();
 #ifndef CONFIG_CLIMBLINK_THROAT
     if(bt_nus_init(&nus_callbacks) || bt_enable(NULL)) return 1;
@@ -288,9 +296,11 @@ int main(void)
             send_line("START to recalibrate.\n");
             next_reminder=k_uptime_get()+REMINDER_MS;
         }
+#ifndef CONFIG_CLIMBLINK_THROAT
         if(led_ready && led_until && k_uptime_get()>=led_until){
             gpio_pin_set_dt(&led,0); led_until=0;
         }
+#endif
         if(atomic_set(&adc_fault,0)){phase=PH_FAULT; reason=ADC_ERROR; publish();}
         if(k_msgq_get(&captured,&frame,K_MSEC(25))) continue;
         window_add(frame.tick,frame.raw,BLOCK);
@@ -326,6 +336,7 @@ int main(void)
             if(!valid) continue;
             int w=voice_match(&current,feature);
 #ifdef CONFIG_CLIMBLINK_THROAT
+            fleet_record(w >= 0 ? FLEET_VOICE_RECOGNIZED : FLEET_VOICE_UNKNOWN);
             static const enum app_command commands[]={APP_COMMAND_LOWER,APP_COMMAND_STOP,APP_COMMAND_TAKE,APP_COMMAND_BEGIN};
             if(w>=0 && ble_transport_ready() && !throat_phone_mode()){
                 struct voice_result event={.core_tick=s.core,.command=commands[w]};
@@ -334,7 +345,9 @@ int main(void)
             }
 #endif
             last=w<0?254:w;publish();
+#ifndef CONFIG_CLIMBLINK_THROAT
             if(led_ready && w>=0){gpio_pin_set_dt(&led,1);led_until=k_uptime_get()+250;}
+#endif
         }
         if(phase==PH_LISTEN && k_uptime_get()>=deadline){
             phase=PH_GUIDE;reason=TIMEOUT;deadline=k_uptime_get()+1500;publish();

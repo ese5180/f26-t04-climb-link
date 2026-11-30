@@ -5,6 +5,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/sys/atomic.h>
 #include <string.h>
+#include <errno.h>
 #include "ble_transport.h"
 #include "app_commands.h"
 #include "belayer_feedback.h"
@@ -12,13 +13,14 @@
 #include "imu_input.h"
 #ifdef CONFIG_CLIMBLINK_THROAT
 #include "throat_input.h"
+#include "voice_confirmation.h"
 #endif
 #ifdef CONFIG_CLIMBLINK_FOTA
 #include "fota_support.h"
-#ifndef CONFIG_CLIMBLINK_IMU
+#endif
+#if defined(CONFIG_CLIMBLINK_FOTA) || defined(CONFIG_CLIMBLINK_IMU)
 #include <hal/nrf_power.h>
 #include <zephyr/sys/reboot.h>
-#endif
 #endif
 
 static const struct device *console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
@@ -31,6 +33,81 @@ static int64_t feedback_until;
  * BLE connection parameters and receive feedback remain unchanged.
  * Volatile on purpose: a restart restores the original visible link indicator. */
 static bool low_power;
+
+#ifdef CONFIG_CLIMBLINK_THROAT
+static const struct gpio_dt_spec calibration_button =
+    GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), calibration_button_gpios);
+static const struct gpio_dt_spec calibration_led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
+static bool calibration_button_ready, calibration_button_used;
+static bool calibration_led_ready, calibration_led_on;
+static int64_t button_pressed_since = -1;
+static int64_t button_released_since = -1;
+static int64_t calibration_started = -1;
+
+static enum app_command voice_command_from_number(unsigned int number)
+{
+    static const enum app_command commands[] = {
+        APP_COMMAND_TAKE, APP_COMMAND_STOP, APP_COMMAND_LOWER, APP_COMMAND_BEGIN,
+    };
+    return number >= 1 && number <= ARRAY_SIZE(commands) ? commands[number - 1] : 0;
+}
+
+static void update_calibration_led(void)
+{
+    if (!calibration_led_ready) { return; }
+    bool on = false;
+    if (throat_phone_mode()) {
+        int64_t now = k_uptime_get();
+        if (calibration_started < 0) { calibration_started = now; }
+        /* 500 ms on, 500 ms off. Start lit on entry. */
+        on = ((now - calibration_started) / 500) % 2 == 0;
+    } else {
+        calibration_started = -1;
+    }
+    if (on != calibration_led_on) {
+        if (!gpio_pin_set_dt(&calibration_led, on)) {
+            calibration_led_on = on;
+        }
+    }
+}
+
+static void set_calibration_mode(bool enabled)
+{
+    int err = throat_set_phone_mode(enabled);
+    if (err == -EBUSY) {
+        voice_confirmation_reply("CAL unchanged: wait for pending BLE delivery.");
+    } else if (err == -EPERM) {
+        voice_confirmation_reply("CAL unchanged: exit OTA mode first.");
+    } else {
+        voice_confirmation_reply(enabled ? "CAL on: connect phone and send START." :
+                                           "CAL off: reconnecting to BELAYER.");
+    }
+}
+
+static void poll_calibration_button(void)
+{
+    if (!calibration_button_ready) { return; }
+    int pressed = gpio_pin_get_dt(&calibration_button);
+    if (pressed < 0) {
+        button_pressed_since = -1;
+        button_released_since = -1;
+        return;
+    }
+    int64_t now = k_uptime_get();
+    if (!pressed) {
+        button_pressed_since = -1;
+        if (button_released_since < 0) { button_released_since = now; }
+        if (now - button_released_since >= 30) { calibration_button_used = false; }
+        return;
+    }
+    button_released_since = -1;
+    if (button_pressed_since < 0) { button_pressed_since = now; }
+    if (!calibration_button_used && now - button_pressed_since > 1000) {
+        calibration_button_used = true;
+        set_calibration_mode(!throat_phone_mode());
+    }
+}
+#endif
 
 static bool power_command(const char *data, size_t len, bool remote)
 {
@@ -84,6 +161,12 @@ static void console_rx_ready(const struct device *dev, void *user_data)
 }
 static void received(enum ble_message_type type, const uint8_t *data, size_t len)
 {
+    if (type == BLE_MESSAGE_HUMAN_ACK) {
+#ifdef CONFIG_CLIMBLINK_THROAT
+        voice_confirmation_human_ack();
+#endif
+        return;
+    }
     if (type == BLE_MESSAGE_TEXT) {
         if (power_command((const char *)data, len, true)) { return; }
         printk("ID:%s received data %.*s from=%s\n", CONFIG_DEMO_DEVICE_ID, (int)len, (const char *)data, CONFIG_DEMO_PARTNER_ID);
@@ -100,9 +183,10 @@ static void received(enum ble_message_type type, const uint8_t *data, size_t len
 }
 static void input_line(const char *line)
 {
-#if defined(CONFIG_CLIMBLINK_FOTA) && !defined(CONFIG_CLIMBLINK_IMU)
+#if defined(CONFIG_CLIMBLINK_FOTA) || defined(CONFIG_CLIMBLINK_IMU)
     if (!strcmp(line, "/bootloader status")) {
-        printk("BOOTLOADER role=%s layout=fota uf2=1\n", CONFIG_DEMO_DEVICE_ID);
+        printk("BOOTLOADER role=%s layout=%s uf2=1\n", CONFIG_DEMO_DEVICE_ID,
+               IS_ENABLED(CONFIG_CLIMBLINK_FOTA) ? "fota" : "application");
         return;
     }
     if (!strcmp(line, "/bootloader")) {
@@ -135,11 +219,55 @@ static void input_line(const char *line)
         return;
     }
     if (!strcmp(line, "/disconnect")) { ble_transport_disconnect(); return; }
+#ifdef CONFIG_CLIMBLINK_THROAT
+#ifndef CONFIG_CLIMBLINK_VOICE_DIRECT
+    if (!strcmp(line, "/imu capture")) {
+        voice_confirmation_capture();
+        return;
+    }
+#endif
+    if (!strcmp(line, "/cal on") || !strcmp(line, "/cal off")) {
+        set_calibration_mode(!strcmp(line, "/cal on"));
+        return;
+    }
+    if (!strcmp(line, "/preview status")) {
+        voice_confirmation_status();
+        return;
+    }
+    if (!strcmp(line, "/preview") || !strncmp(line, "/preview ", 9)) {
+        enum app_command command = strlen(line) == 10 ? voice_command_from_number(line[9] - '0') : 0;
+        if (!command) {
+            voice_confirmation_reply("Usage: /preview <1-4> or /preview status");
+            return;
+        }
+        int err = voice_confirmation_request(command);
+        if (err == -EBUSY) {
+            voice_confirmation_reply(IS_ENABLED(CONFIG_CLIMBLINK_VOICE_DIRECT) ?
+                "PREVIEW rejected: another BLE delivery is pending." :
+                "PREVIEW rejected: another command awaits confirmation.");
+        }
+        else if (err == -ENOTCONN) { voice_confirmation_reply("PREVIEW rejected: BELAYER link not ready."); }
+        else if (err) { voice_confirmation_reply("PREVIEW rejected: command unavailable or send failed."); voice_confirmation_status(); }
+        return;
+    }
+#endif
     if (line[0] >= '1' && line[0] <= '6' && line[1] == 0) {
         unsigned int input = line[0] - '0';
         enum app_command command;
+#ifdef CONFIG_CLIMBLINK_THROAT
+        command = voice_command_from_number(input);
+        if (!command) {
+            voice_confirmation_reply("Command unavailable in CLIMBER voice mode. Use 1-4.");
+            return;
+        }
+        int err = app_send_command(command);
+#ifdef CONFIG_CLIMBLINK_VOICE_DIRECT
+        if (!err) { voice_confirmation_note_direct_send(); }
+#endif
+#else
         app_command_from_input(input, &command);
         int err = app_send_input(input);
+#endif
         if (!err) { printk("ID:%s command %s sent input=%u\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), input); }
         else { printk("ID:%s command %s send failed err=%d\n", CONFIG_DEMO_DEVICE_ID, app_command_name(command), err); }
         return;
@@ -162,6 +290,14 @@ int main(void)
     if (console_err) { printk("Console RX init error=%d\n", console_err); return 0; }
     uart_irq_rx_enable(console);
 #ifdef CONFIG_CLIMBLINK_THROAT
+    calibration_led_ready = gpio_is_ready_dt(&calibration_led) &&
+        !gpio_pin_configure_dt(&calibration_led, GPIO_OUTPUT_INACTIVE);
+    calibration_button_ready = gpio_is_ready_dt(&calibration_button) &&
+        !gpio_pin_configure_dt(&calibration_button, GPIO_INPUT);
+    if (!calibration_button_ready) {
+        voice_confirmation_reply("CAL button unavailable on D7.");
+    }
+    voice_confirmation_init();
     int throat_err = throat_start();
     if (throat_err) { printk("Throat initialization failed: %d\n", throat_err); return throat_err; }
 #endif
@@ -179,6 +315,7 @@ int main(void)
         ble_transport_poll();
         imu_input_poll();
 #ifdef CONFIG_CLIMBLINK_THROAT
+        poll_calibration_button();
         throat_poll();
 #endif
         fleet_poll();
@@ -213,6 +350,9 @@ int main(void)
         if (gpio_is_ready_dt(&feedback)) {
             gpio_pin_set_dt(&feedback, k_uptime_get() < feedback_until);
         }
+#ifdef CONFIG_CLIMBLINK_THROAT
+        update_calibration_led();
+#endif
         if (low_power && ble_transport_ready() && !ble_transport_pending()) {
             /* Connected idle: up to ten timed wakeups/second instead of ~100.
              * BLE RX and console RX wake immediately via the semaphore. Keep
@@ -221,6 +361,9 @@ int main(void)
              * This blocks only main; Zephyr's BLE threads/radio keep running. */
             int64_t remaining = feedback_until - k_uptime_get();
             int32_t wait_ms = (remaining > 0 && remaining < 100) ? (int32_t)remaining : 100;
+#ifdef CONFIG_CLIMBLINK_THROAT
+            if (voice_confirmation_pending()) { wait_ms = MIN(wait_ms, 10); }
+#endif
             ble_transport_wait(belayer_feedback_poll(wait_ms));
         } else {
             k_sleep(K_MSEC(belayer_feedback_poll(10)));

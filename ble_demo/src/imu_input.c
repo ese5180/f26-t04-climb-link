@@ -3,8 +3,6 @@
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/i2c.h>
-#include <zephyr/sys/reboot.h>
-#include <hal/nrf_power.h>
 #include <string.h>
 #include "imu_input.h"
 #include "tilt_detector.h"
@@ -250,15 +248,6 @@ void imu_input_poll(void)
 /* 处理 IMU 串口命令及进入烧录模式的命令；返回是否已识别并处理该命令。 */
 bool imu_input_command(const char *line)
 {
-    if (!strcmp(line, "/bootloader")) {
-        /* Adafruit nRF52 UF2 bootloader's documented software-entry magic.
-         * Only built into the non-FOTA IMU/CLIMBER profile. */
-        printk("BOOTLOADER entering UF2 mode\n");
-        k_sleep(K_MSEC(100));
-        nrf_power_gpregret_set(NRF_POWER, 0, 0x57);
-        sys_reboot(SYS_REBOOT_COLD);
-        return true;
-    }
     if (!strcmp(line, "/imu mode gesture")) { tilt_mode=false; reset_input(); printk("IMU mode=gesture; return neutral\n"); }
     else if (!strcmp(line, "/imu mode tilt")) { tilt_mode=true; reset_input(); printk("IMU mode=tilt; test events only, no BLE sends\n"); }
     else if (!strcmp(line, "/imu pitch normal")) { pitch_inverted=false; reset_input(); printk("IMU +X=head-down\n"); }

@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-/* Business hooks run in main(), not Bluetooth callbacks. */
+/* Event counters can be incremented from the main and sensor threads. */
 enum fleet_event {
     FLEET_COMMAND_SENT,
     FLEET_COMMAND_RECEIVED,
@@ -11,6 +11,12 @@ enum fleet_event {
     FLEET_COMMAND_ACK_TIMEOUT,
     FLEET_COMMAND_DELIVERY_UNKNOWN,
     FLEET_COMMAND_SEND_FAILED,
+    FLEET_VOICE_RECOGNIZED,
+    FLEET_VOICE_UNKNOWN,
+    FLEET_VOICE_NOD_CONFIRMED,
+    FLEET_VOICE_CONFIRM_TIMEOUT,
+    FLEET_PREVIEW_NOD_CONFIRMED,
+    FLEET_PREVIEW_CONFIRM_TIMEOUT,
     FLEET_EVENT_COUNT
 };
 

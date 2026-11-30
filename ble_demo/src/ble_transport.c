@@ -75,6 +75,9 @@ void ble_transport_wait(int32_t timeout_ms)
 }
 static uint32_t next_id;
 static uint32_t pending_id;
+/* Zero means there is no command awaiting human acknowledgment. */
+static uint32_t latest_received_command;
+static uint32_t latest_sent_command;
 static int64_t pending_since;
 static bool pending;
 static bool pending_command;
@@ -406,6 +409,14 @@ static void process_packet(const struct packet *packet)
         }
         return;
     }
+    if (data[0] == BLE_MESSAGE_HUMAN_ACK) {
+        if (IS_ENABLED(CONFIG_DEMO_CENTRAL) && len == 5 &&
+            latest_sent_command && sys_get_le32(data + 1) == latest_sent_command) {
+            latest_sent_command = 0;
+            if (receive_callback) { receive_callback(BLE_MESSAGE_HUMAN_ACK, NULL, 0); }
+        }
+        return;
+    }
     if (len < HEADER_SIZE || (data[0] != BLE_MESSAGE_TEXT && data[0] != BLE_MESSAGE_COMMAND)) {
         printk("REJECTED invalid frame\n"); return;
     }
@@ -435,7 +446,10 @@ static void process_packet(const struct packet *packet)
         printk("REJECTED invalid message\n"); return;
     }
     incoming[incoming_len] = 0;
-    if (incoming_type == BLE_MESSAGE_COMMAND) { fleet_record(FLEET_COMMAND_RECEIVED); }
+    if (incoming_type == BLE_MESSAGE_COMMAND) {
+        fleet_record(FLEET_COMMAND_RECEIVED);
+        if (!IS_ENABLED(CONFIG_DEMO_CENTRAL)) { latest_received_command = id; }
+    }
     if (receive_callback) { receive_callback(incoming_type, (const uint8_t *)incoming, incoming_len); }
     uint8_t reply[5] = { FRAME_ACK };
     sys_put_le32(id, reply + 1);
@@ -452,7 +466,8 @@ int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t l
     if (type == BLE_MESSAGE_COMMAND && (len != 1 || data[0] < 1 || data[0] > APP_COMMAND_BEGIN)) { return -EINVAL; }
     if (!atomic_get(&ready)) { return -ENOTCONN; }
     if (pending) { return -EBUSY; }
-    uint32_t id = ++next_id;
+    if (++next_id == 0) { ++next_id; }
+    uint32_t id = next_id;
     pending_id = id;
     pending_since = k_uptime_get();
     pending = true;
@@ -476,7 +491,20 @@ int ble_transport_send(enum ble_message_type type, const uint8_t *data, size_t l
     if (err) {
         pending = false;
         if (pending_command) { fleet_record(FLEET_COMMAND_SEND_FAILED); }
-    } else if (pending_command) { fleet_record(FLEET_COMMAND_SENT); }
+    } else if (pending_command) {
+        fleet_record(FLEET_COMMAND_SENT);
+        if (IS_ENABLED(CONFIG_DEMO_CENTRAL)) { latest_sent_command = id; }
+    }
+    return err;
+}
+int ble_transport_confirm_latest(void)
+{
+    if (!atomic_get(&ready) || atomic_get(&reset_session)) { return -ENOTCONN; }
+    if (!latest_received_command) { return -ENOENT; }
+    uint8_t frame[5] = { BLE_MESSAGE_HUMAN_ACK };
+    sys_put_le32(latest_received_command, frame + 1);
+    int err = send_frame(frame, sizeof(frame));
+    if (!err) { latest_received_command = 0; }
     return err;
 }
 int ble_send_text(const char *text)
@@ -491,21 +519,29 @@ void ble_transport_disconnect(void)
 {
     if (peer) { bt_conn_disconnect(peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN); }
 }
+#ifdef CONFIG_CLIMBLINK_THROAT
+int throat_set_phone_mode(bool enable)
+{
+    if (atomic_get(&ota_mode)) { return -EPERM; }
+    if (pending) { return -EBUSY; }
+    if (atomic_set(&calibration_mode, enable) != enable) {
+        atomic_clear(&ready);
+        atomic_set(&reset_session, 1);
+        if (peer) {
+            ble_transport_disconnect();
+        } else {
+            (void)bt_le_adv_stop();
+            k_work_reschedule(&radio_work, K_NO_WAIT);
+        }
+    }
+    return 0;
+}
+#endif
+
 bool ble_transport_ota_command(const char *line)
 {
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
 #ifdef CONFIG_CLIMBLINK_THROAT
-    if(!strcmp(line,"/cal on") || !strcmp(line,"/cal off")){
-        if(pending || atomic_get(&ota_mode)){ printk("Finish pending delivery or exit /ota mode first.\n"); return true; }
-        bool enable=!strcmp(line,"/cal on");
-        if(atomic_set(&calibration_mode,enable)!=enable){
-            atomic_clear(&ready);
-            atomic_set(&reset_session,1);
-            if(peer) ble_transport_disconnect();
-            else { (void)bt_le_adv_stop(); k_work_reschedule(&radio_work,K_NO_WAIT); }
-        }
-        return true;
-    }
     if(throat_phone_mode() && !strcmp(line,"/ota on")){
         printk("Exit /cal mode first.\n"); return true;
     }
@@ -513,22 +549,6 @@ bool ble_transport_ota_command(const char *line)
     if (strcmp(line, "/ota") && strcmp(line, "/ota on") && strcmp(line, "/ota off")) {
         return false;
     }
-#ifdef CONFIG_CLIMBLINK_THROAT
-    if(!strcmp(line,"/cal on") || !strcmp(line,"/cal off")){
-        if(pending || atomic_get(&ota_mode)){ printk("Finish pending delivery or exit /ota mode first.\n"); return true; }
-        bool enable=!strcmp(line,"/cal on");
-        if(atomic_set(&calibration_mode,enable)!=enable){
-            atomic_clear(&ready);
-            atomic_set(&reset_session,1);
-            if(peer) ble_transport_disconnect();
-            else { (void)bt_le_adv_stop(); k_work_reschedule(&radio_work,K_NO_WAIT); }
-        }
-        return true;
-    }
-    if(throat_phone_mode() && !strcmp(line,"/ota on")){
-        printk("Exit /cal mode first.\n"); return true;
-    }
-#endif
     if (strcmp(line, "/ota")) {
         if (pending) {
             printk("OTA mode unchanged: wait for the pending command to finish.\n");
@@ -592,6 +612,8 @@ void ble_transport_poll(void)
             if (pending_command) { fleet_record(FLEET_COMMAND_DELIVERY_UNKNOWN); }
         }
         pending = false;
+        latest_received_command = 0;
+        latest_sent_command = 0;
         peer_hello_seen = false;
         peer_ack_seen = false;
         identity_started = 0;

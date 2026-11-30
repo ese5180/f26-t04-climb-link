@@ -58,6 +58,22 @@ void memfault_metrics_heartbeat_collect_data(void)
     MEMFAULT_METRIC_SET_UNSIGNED(climb_usb_vbus_present, usb_vbus_present());
     MEMFAULT_METRIC_SET_UNSIGNED(climb_business_link_ready,
                                 atomic_get(&business_link_ready));
+#ifdef CONFIG_CLIMBLINK_THROAT
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_voice_recognized,
+                                atomic_set(&events[FLEET_VOICE_RECOGNIZED], 0));
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_voice_unknown,
+                                atomic_set(&events[FLEET_VOICE_UNKNOWN], 0));
+#ifndef CONFIG_CLIMBLINK_VOICE_DIRECT
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_voice_nod_confirmed,
+                                atomic_set(&events[FLEET_VOICE_NOD_CONFIRMED], 0));
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_voice_confirm_timeouts,
+                                atomic_set(&events[FLEET_VOICE_CONFIRM_TIMEOUT], 0));
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_preview_nod_confirmed,
+                                atomic_set(&events[FLEET_PREVIEW_NOD_CONFIRMED], 0));
+    MEMFAULT_METRIC_SET_UNSIGNED(climb_preview_confirm_timeouts,
+                                atomic_set(&events[FLEET_PREVIEW_CONFIRM_TIMEOUT], 0));
+#endif
+#endif
 }
 
 static void status(void)

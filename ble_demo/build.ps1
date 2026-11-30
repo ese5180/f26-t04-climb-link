@@ -8,6 +8,7 @@ param(
     [switch]$CloudOta,
     [switch]$Imu,
     [switch]$Throat,
+    [switch]$VoiceDirect,
     [string]$MemfaultConfig,
     # Optional short output root for Windows hosts with a deeply nested repo.
     [string]$BuildRoot,
@@ -17,7 +18,8 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$ImageVersion = '1.0.0'
 )
 $ErrorActionPreference = 'Stop'
-if ($Throat -and ($Role -ne 'central' -or !$Fota -or $Imu)) { throw '-Throat requires central FOTA with IMU disabled.' }
+if ($Throat -and ($Role -ne 'central' -or !$Fota -or $Imu)) { throw '-Throat requires central FOTA and already includes its own IMU confirmation.' }
+if ($VoiceDirect -and !$Throat) { throw '-VoiceDirect requires -Throat.' }
 if ($Imu -and $Role -ne 'central') { throw '-Imu requires the CLIMBER/central role.' }
 if ($UsbInstall -and !$Fota) { throw '-UsbInstall requires -Fota.' }
 if ($CloudOta -and (!$Fota -or !$Fleet)) { throw '-CloudOta requires both -Fota and -Fleet.' }
@@ -137,9 +139,15 @@ try {
     }
     if ($Imu -and $Fota) { $buildDir += '_imu' }
     if ($Throat) {
+        $boardTarget = 'xiao_ble/nrf52840/sense'
         $cmakeArgs[0] += ';throat/app.conf'
         $cmakeArgs[1] += ';' + "$PSScriptRoot/throat/board.overlay".Replace('\','/')
         $buildDir += '_voice'
+        if ($VoiceDirect) {
+            $cmakeArgs[0] += ';throat/direct.conf'
+            $cmakeArgs[1] += ';' + "$PSScriptRoot/throat/direct.overlay".Replace('\','/')
+            $buildDir += '_direct'
+        }
     }
     if ($BuildRoot) {
         $buildDir = Join-Path ([IO.Path]::GetFullPath($BuildRoot)) (Split-Path $buildDir -Leaf)

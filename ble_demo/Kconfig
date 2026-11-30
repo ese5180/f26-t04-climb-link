@@ -35,3 +35,7 @@ config CLIMBLINK_IMU
 config CLIMBLINK_THROAT
     bool "Onboard throat command recognition"
     depends on DEMO_CENTRAL && CLIMBLINK_FOTA && !CLIMBLINK_IMU
+
+config CLIMBLINK_VOICE_DIRECT
+    bool "Send recognized voice commands without IMU confirmation"
+    depends on CLIMBLINK_THROAT
