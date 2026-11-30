@@ -104,9 +104,75 @@ static bool phone_role(void)
 }
 
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
+#ifdef CONFIG_BT_SMP
+/* Store the last successfully paired OTA phone identity, never its key. */
+static bt_addr_le_t phone_identity;
+static struct k_spinlock phone_identity_lock;
+static void remember_phone(const bt_addr_le_t *addr)
+{
+    k_spinlock_key_t key = k_spin_lock(&phone_identity_lock);
+    phone_identity = *addr;
+    k_spin_unlock(&phone_identity_lock, key);
+}
+static void ota_pairing_complete(struct bt_conn *conn, bool bonded)
+{
+    struct bt_conn_info info;
+    if (!bonded || !atomic_get(&ota_mode) || bt_conn_get_info(conn, &info) ||
+        info.role != BT_CONN_ROLE_PERIPHERAL) { return; }
+    bt_addr_le_t addr = *bt_conn_get_dst(conn);
+    remember_phone(&addr);
+    if (settings_save_one("climblink_ota/phone", &addr, sizeof(addr))) {
+        printk("Could not persist OTA phone identity\n");
+    }
+}
+static struct bt_conn_auth_info_cb ota_pairing_info = { .pairing_complete = ota_pairing_complete };
+#endif
+#endif
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_BT_SMP)
+struct phone_bonds { unsigned int count; bt_addr_le_t last; };
+static void count_phone_candidates(const struct bt_bond_info *info, void *context)
+{
+    struct phone_bonds *bonds = context;
+    bonds->count++;
+    bonds->last = info->addr;
+}
+static void forget_phone(void)
+{
+#ifdef CONFIG_DEMO_CENTRAL
+    if (!atomic_get(&ota_mode)) { printk("Enable /ota on first\n"); return; }
+#endif
+    struct phone_bonds bonds = {0};
+    bt_foreach_bond(BT_ID_DEFAULT, count_phone_candidates, &bonds);
+    if (!bonds.count) { printk("No saved bonds\n"); return; }
+    bt_addr_le_t addr = *BT_ADDR_LE_ANY;
+#ifdef CONFIG_DEMO_CENTRAL
+    k_spinlock_key_t key = k_spin_lock(&phone_identity_lock);
+    addr = phone_identity;
+    k_spin_unlock(&phone_identity_lock, key);
+#endif
+    if (bt_addr_le_eq(&addr, BT_ADDR_LE_ANY) || !bt_le_bond_exists(BT_ID_DEFAULT, &addr)) {
+        if (bonds.count != 1) { printk("Phone identity unknown; multiple bonds kept\n"); return; }
+        addr = bonds.last;
+    }
+    int err = bt_unpair(BT_ID_DEFAULT, &addr);
+    if (err) { printk("Phone unpair failed: %d\n", err); }
+    else { printk("Phone bond removed. Reconnect from Device Manager.\n"); }
+}
+#endif
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
 static int ota_settings_set(const char *name, size_t len,
                             settings_read_cb read_cb, void *cb_arg)
 {
+#ifdef CONFIG_BT_SMP
+    if (!strcmp(name, "phone")) {
+        bt_addr_le_t addr;
+        if (len != sizeof(addr)) { return -EINVAL; }
+        int rc = read_cb(cb_arg, &addr, sizeof(addr));
+        if (rc != sizeof(addr)) { return rc < 0 ? rc : -EINVAL; }
+        remember_phone(&addr);
+        return 0;
+    }
+#endif
     if (strcmp(name, "enabled")) { return -ENOENT; }
     if (len != sizeof(uint8_t)) { return -EINVAL; }
     uint8_t enabled;
@@ -329,6 +395,11 @@ static void connected(struct bt_conn *conn, uint8_t err)
     }
     if (info.role == BT_CONN_ROLE_PERIPHERAL) {
         printk("Phone connected. Business communication is paused.\n");
+        if (IS_ENABLED(CONFIG_BT_SMP) && atomic_get(&ota_mode)) {
+            int rc = bt_conn_set_security(conn, BT_SECURITY_L2);
+            printk("OTA security request: rc=%d level=%u\n", rc,
+                   (unsigned int)bt_conn_get_security(conn));
+        }
         return; /* The phone is not BELAYER: do not run business discovery. */
     }
 #endif
@@ -360,7 +431,21 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
     if (peer) { bt_conn_unref(peer); peer = NULL; }
     k_work_reschedule(&radio_work, K_SECONDS(1));
 }
-BT_CONN_CB_DEFINE(connection_callbacks) = { .connected = connected, .disconnected = disconnected };
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL) && defined(CONFIG_BT_SMP)
+static void security_changed(struct bt_conn *conn, bt_security_t level, enum bt_security_err err)
+{
+    if (atomic_get(&ota_mode) && conn == peer) {
+        printk("OTA security result: level=%u error=%u\n", (unsigned int)level,
+               (unsigned int)err);
+    }
+}
+#endif
+BT_CONN_CB_DEFINE(connection_callbacks) = {
+    .connected = connected, .disconnected = disconnected,
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL) && defined(CONFIG_BT_SMP)
+    .security_changed = security_changed,
+#endif
+};
 
 static int send_identity(uint8_t type)
 {
@@ -540,6 +625,12 @@ int throat_set_phone_mode(bool enable)
 
 bool ble_transport_ota_command(const char *line)
 {
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_BT_SMP)
+    if (!strcmp(line, "/unpair phone")) {
+        forget_phone();
+        return true;
+    }
+#endif
 #if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL)
 #ifdef CONFIG_CLIMBLINK_THROAT
     if(throat_phone_mode() && !strcmp(line,"/ota on")){
@@ -588,6 +679,10 @@ int ble_transport_init(ble_receive_cb callback)
     printk("expected partner id: %s\n", CONFIG_DEMO_PARTNER_ID);
     receive_callback = callback;
     int err = bt_enable(NULL);
+    if (err) { return err; }
+#if defined(CONFIG_CLIMBLINK_FOTA) && defined(CONFIG_DEMO_CENTRAL) && defined(CONFIG_BT_SMP)
+    err = bt_conn_auth_info_cb_register(&ota_pairing_info);
+#endif
     if (err) { return err; }
 #ifdef CONFIG_BT_SETTINGS
     /* Restore identity and bond keys AFTER bt_enable and BEFORE advertising.

@@ -1,7 +1,16 @@
 ClimbLink 固件选择说明
 
 做 OTA 演示时，用 CLIMBER 1.0.5 作为起点，升级到 CLIMBER 1.0.6。
-使用板端语音识别时，CLIMBER 和 BELAYER 都选 1.1.2，并按板子的角色选文件。
+使用带点头确认和按钮回执的板端语音识别时，CLIMBER 和 BELAYER 都选 1.1.5，并按角色选文件。
+
+1.1.5  USB 命令回显与手机重新配对
+  延续 1.1.4 的 CLIMBER 语音指令点头确认与 BELAYER 按钮人工回执。
+  CLIMBER 的 USB 命令直接回显；OTA 模式主动请求手机链路加密，
+  配对密钥计算优先于喉部识别线程运行。
+  iPhone 忽略设备后，可在对应板子的 USB 命令口输入 /unpair phone，
+  再用 Device Manager 配对并发送 Hello。CLIMBER 先输入 /ota on。
+  已知手机记录会被删除；只有一条记录时直接删除；多条且无法区分时全部保留。
+  测完手机后，CLIMBER 输入 /ota off 恢复与 BELAYER 的业务连接。
 
 1.0.5  历史演示起点
   CLIMBER 和 BELAYER 各有自己的 OTA 包和 USB 首装包。CLIMBER 1.0.5 是演示
