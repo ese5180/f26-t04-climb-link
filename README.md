@@ -213,30 +213,7 @@ Both devices shall support signed firmware updates, version reporting, and rollb
 SRS-10 — Fleet management
 Both devices shall report coredumps, reboot reasons, power status, Zephyr metrics, and command metrics to Memfault through a phone gateway.
 
-## HRS and SRS verification against the 1.1.5 MVP
-
-The requirements above preserve the original design baseline. The tables identify changes in the shipped behavior and the limits of the available tests. Code links document implementation; bench observations and historical measurements are identified separately.
-
-| Hardware requirement | Implementation and verification |
-| --- | --- |
-| HRS-01 — Processing platform | Both XIAO boards booted 1.1.5 and established the partner link. Roles are asymmetric: only CLIMBER runs the throat classifier. See the bench check in Section 3.11. |
-| HRS-02 — Direct radio link | Direct BLE operation was checked on the pair. Range, latency and reliability in outdoor terrain have not been quantified here. [Transport](ble_demo/src/ble_transport.c) |
-| HRS-03A — Throat input | FS-2513P and analog front end feed the CLIMBER ADC. Prior waveform captures document acquisition; those captures do not validate all analog protection or filter characteristics. [Capture and measurements](throat_2514/waveform_acquisition/validation/windows/metrics.json) |
-| HRS-03C — Head gesture | In the released build the IMU confirms a recognized word. The independent gesture vocabulary belongs to the historical §3.7 experiment. The 1.1.5 bench check confirmed IMU initialization; no nod success rate was measured. |
-| HRS-04 — Feedback | BELAYER implements RGB and haptic feedback; CLIMBER implements a color preview and human-ACK indication. Vibration on both devices and a full per-command output sweep have not been verified. [Feedback implementation](ble_demo/src/belayer_feedback.c) |
-| HRS-05 — Power | USB-powered bench operation and earlier BELAYER PPK2 tests are documented. Two-device battery-only runtime and charging performance remain unverified. |
-| HRS-06 — Mounting | Removable helmet mounting is a design requirement. No completed fit, retention or snag test is documented here. |
-
-| Software requirement | Implementation and verification |
-| --- | --- |
-| SRS-01 / 02 — Acquisition and recognition | CLIMBER performs sampling, calibration and matching onboard. Operator checked business operation; no controlled 1.1.5 recognition-rate or latency benchmark was run. [Onboard implementation](throat_2514/offline_calibration/firmware/src/main.c) |
-| SRS-03 — Vocabulary | The four trained voice classes are LOWER, STOP, TAKE and BEGIN. SLACK is supported by the command protocol but is outside this voice vocabulary. Arbitrary user-configurable vocabulary remains unverified. [Voice classes](throat_2514/offline_calibration/firmware/src/main.c) |
-| SRS-04 — Invalid input | Unknown inputs do not enter the command-send path. No 1.1.5 false-acceptance rate for other words, motion or cable contact is available. [Recognition and rejection](throat_2514/offline_calibration/firmware/src/main.c) |
-| SRS-05 — Transmission | After nod confirmation CLIMBER sends the command identifier over BLE. The operator confirmed business operation. [Transport](ble_demo/src/ble_transport.c) |
-| SRS-06 — Receiver feedback | Command-specific colors and pulsed haptic feedback are implemented. A distinct vibration pattern for every command, as originally specified, has not been demonstrated. [Colors](ble_demo/src/command_colors.h) · [Actuator control](ble_demo/src/belayer_feedback.c) |
-| SRS-07 / 08 — Acknowledgements | Firmware distinguishes automatic delivery from a BELAYER button press. Operator checked business operation; the archived older ACK tests cover device receipts only. [1.1.5 message handling](ble_demo/src/main.c) · [Older ACK test](ble_demo/validation/hil/2026-11-16/1.0.8-ack-test.log) |
-| SRS-09 — Secure maintenance | Both 1.1.5 images passed signature verification and reported confirmed versions after USB installation. Wireless upgrade and rollback evidence comes from earlier releases; the 1.1.5 phone echo tests the management connection only. [FOTA test record](ble_demo/validation/FOTA.md) |
-| SRS-10 — Fleet | Both roles include Fleet reporting. Section 3.6 documents earlier cloud collection, including BELAYER coredump and heartbeat evidence. A full cloud telemetry regression on both 1.1.5 boards has not been recorded. [Fleet implementation and evidence](ble_demo/fleet/README.md) |
+For the implemented MVP and its verification results, see [Section 3.11](#311-mvp-demo--firmware-115).
 
 ## 3.5 Wireless Demo & Secure Firmware Updates
 
@@ -377,13 +354,34 @@ requirement and Gradescope submission are not claimed complete here.
 
 https://docs.google.com/spreadsheets/d/1uL1EYojyInkJpwaF6f5ajCM8QIT0isW9/edit?gid=754368783#gid=754368783
 
-## 3.11 Current MVP - fw 1.1.5
+## 3.11 MVP demo — firmware 1.1.5
 
-The demo uses two XIAO nRF52840 Sense boards. CLIMBER recognizes the climber's voice and sends a confirmed command over BLE. BELAYER signals receipt and lets the belayer acknowledge it with a button. The phone is used for calibration and maintenance; the two boards communicate directly during a climb. [Firmware packages and release notes](firmware_releases/README.txt)
+**The climber speaks and nods. The belayer feels the command and presses a button to acknowledge it.** The two boards communicate directly over BLE during the climb.
 
-1. **Calibrate on CLIMBER.** Fit the FS-2513P throat sensor. In calibration mode, connect the phone and send `START`. Follow the board's prompts for six accepted examples each of **LOWER, STOP, TAKE and BEGIN**. At `Ready`, the templates are saved in flash. The board samples the analog front end and runs recognition locally. The USB waveform window is optional. [Calibration protocol and implementation](throat_2514/offline_calibration/firmware/src/main.c)
-2. **Speak and confirm.** In business mode, wait for `/status` to show `link=READY`. An accepted word lights the command color on CLIMBER. Start level, nod down and return to level within three seconds to send it. An unknown word or an expired confirmation produces no climbing command. [Nod confirmation](ble_demo/src/voice_confirmation.c)
-3. **Check delivery and human acknowledgement.** BELAYER receives the digital command, signals it with RGB and vibration, and returns an automatic delivery receipt. A subsequent press of the BELAYER button sends a separate human acknowledgement; CLIMBER reports `HUMAN ACK: BELAYER button pressed.` Only the button press indicates that the person has acknowledged the command. [Receiver feedback](ble_demo/src/belayer_feedback.c) · [Message handling](ble_demo/src/main.c)
-4. **Switch to phone maintenance when needed.** On CLIMBER, `/ota on` pauses the partner link for Device Manager and `/ota off` restores business mode. Both devices support signed OTA and the local USB command `/unpair phone` for pairing recovery. [Release notes and pairing behavior](firmware_releases/README.txt)
+**Before the climb:** Fit the throat sensor and connect the phone to CLIMBER in calibration mode. Send `START` and follow the prompts: six accepted examples each of **LOWER, STOP, TAKE and BEGIN**. At `Ready`, CLIMBER has saved the templates in flash. Disconnect the phone and wait for the partner link (`link=READY`).
 
-**1.1.5 bench check.** After USB installation, both boards reported `Firmware version: 1.1.5` and `Confirmed`. CLIMBER reported `link=READY` and `PREVIEW ready=1 init_err=0 link=1`. Its iPhone maintenance connection reached `level=2 error=0` and Device Manager returned the `Hello` echo. The operator also confirmed normal business operation. These observations establish a working two-board demo; the check did not produce per-command accuracy or latency measurements or a timestamped trace of each manual step.
+| Who | What happens when the climber says BEGIN |
+| --- | --- |
+| Climber | Say **BEGIN**. CLIMBER recognizes the word locally and shows its color. From level, nod down and return to level within three seconds to send it. An unknown word or a missed confirmation sends nothing. |
+| BELAYER device | On receipt, show the command color, pulse the vibration motor and automatically send a delivery receipt to CLIMBER. |
+| Belayer | Press the acknowledgement button. CLIMBER reports `HUMAN ACK: BELAYER button pressed.` This tells the climber that the person acknowledged the command. |
+
+### HRS functionality + verification
+
+| Requirement | Hardware function | Verification |
+| --- | --- | --- |
+| HRS-01, 02 | Two XIAO nRF52840 Sense boards form a direct BLE link. | Both reported `1.1.5`, `Confirmed` and a ready partner link on the bench. Outdoor range remains unmeasured. |
+| HRS-03A, 03C | The FS-2513P and analog front end feed CLIMBER's ADC. The IMU detects the confirmation nod. | Earlier tests captured the [sensor waveform](throat_2514/waveform_acquisition/validation/windows/waveform.png). On 1.1.5 the IMU reported `ready=1 init_err=0`. Nod success rate was not measured. |
+| HRS-04 | CLIMBER previews the command color. BELAYER provides RGB and vibration feedback. | Operator confirmed the business flow. No separate test of every color and vibration pattern was recorded. [Feedback implementation](ble_demo/src/belayer_feedback.c) |
+| HRS-05, 06 | Rechargeable power and removable helmet mounting are wearable goals. | USB operation was checked. Earlier [PPK2 tests](ble_demo/validation/hil/README.md) measured BELAYER current. Two-board battery runtime, charging and helmet retention remain unverified. |
+
+### SRS functionality + verification
+
+| Requirement | Software function | Verification |
+| --- | --- | --- |
+| SRS-01–04 | CLIMBER samples, calibrates and matches the four words onboard. Unknown input is rejected. | Operator confirmed business operation. The [recognition code](throat_2514/offline_calibration/firmware/src/main.c) defines the vocabulary and rejection path. Per-word accuracy, latency and false accepts were not measured on 1.1.5. SLACK is a protocol command outside the voice vocabulary. |
+| SRS-05–08 | A nod authorizes transmission. BELAYER signals receipt; its button sends a separate human ACK. | Operator confirmed the two-board workflow. Earlier [device ACK logs](ble_demo/validation/hil/2026-11-16/1.0.8-ack-test.log) cover automatic receipts. The [button ACK handler](ble_demo/src/main.c) identifies the human response. |
+| SRS-09 | Both devices support signed updates. On CLIMBER, `/ota on` selects phone maintenance and `/ota off` restores the partner link. | Both 1.1.5 images passed signature checks and booted confirmed after USB installation. The iPhone returned `Hello` over an encrypted CLIMBER link. Wireless upgrade and rollback were tested on [earlier builds](ble_demo/validation/FOTA.md). |
+| SRS-10 | A phone forwards device health and command metrics to Memfault. | Section 3.6 records earlier BELAYER cloud reports, including a coredump and heartbeats. A full cloud regression on both 1.1.5 boards remains open. [Fleet evidence](ble_demo/fleet/README.md) |
+
+The [1.1.5 release notes](firmware_releases/README.txt) list the firmware packages and the USB pairing-recovery command for both roles.
