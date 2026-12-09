@@ -385,3 +385,55 @@ https://docs.google.com/spreadsheets/d/1uL1EYojyInkJpwaF6f5ajCM8QIT0isW9/edit?gi
 | SRS-10 | A phone forwards device health and command metrics to Memfault. | Section 3.6 records earlier BELAYER cloud reports, including a coredump and heartbeats. A full cloud regression on both 1.1.5 boards remains open. [Fleet evidence](ble_demo/fleet/README.md) |
 
 The [1.1.5 release notes](firmware_releases/README.txt) list the firmware packages and the USB pairing-recovery command for both roles.
+
+
+## 3.13 Final Report (Website)
+
+### 3.13.2 SRS Validation
+
+The following summarizes the final software implementation and team-reported validation results against our SRS.
+
+| Requirements | Validation and evidence | Results and limitations |
+| --- | --- | --- |
+| **SRS-01–04: Acquisition, recognition and invalid-input rejection** | Demonstrated onboard calibration and recognition of LOWER, STOP, TAKE and BEGIN, with an UNKNOWN rejection path. See the MVP workflow and recognition implementation. | Functionally implemented. Based on team test observations, recognition accuracy is approximately **80%**. Performance is limited by the throat-sensing hardware and its mechanical coupling, and depends heavily on calibration sample quality, sensor position and skin contact. The figure is an approximate team estimate, rather than a documented per-word benchmark. |
+| **SRS-05–08: Transmission, feedback and acknowledgement** | Demonstrated nod-authorized BLE transmission, receiver LED and vibration feedback, automatic device delivery receipts, and separate button-based human acknowledgement. Supporting evidence includes the device ACK logs and feedback implementation. | Implemented and validated. The complete communication and acknowledgement workflow operates as intended. Human acknowledgement uses a button rather than the initially preferred throat input. |
+| **SRS-09: Secure firmware maintenance** | Verified signed firmware updates, version reporting and rollback. See the OTA validation record and 1.1.5 release notes. | Implemented and validated, meeting the secure firmware maintenance requirements. |
+| **SRS-10: Fleet management** | Verified phone-mediated upload of operating metrics, reboot information and crash reports to Memfault. See the Fleet validation record and the evidence in Section 3.6. | Implemented and validated, supporting remote device monitoring and fault analysis. |
+
+Historical test records retain their original firmware versions; they should not be interpreted as measurements repeated on every final firmware build.
+
+
+### 3.13.3 HRS Validation
+
+| Requirements | Test method | Results and limitations |
+| --- | --- | --- |
+| **HRS-01–02: Processing and wireless communication** | Ran Zephyr on two XIAO nRF52840 Sense boards and exchanged BLE commands. | Direct communication implemented without a phone or network; obstructions can reduce connection stability. |
+| **HRS-03A: Throat-vibration input** | Captured resting and speech waveforms using the FS-2513P, MCP6002 and ADC. | Acquisition implemented; signal quality depends on sensor placement and contact. |
+| **HRS-03C: Head-gesture input** | Used the onboard IMU to confirm voice candidates with a nod before transmission. | Nod confirmation implemented and validated. |
+| **HRS-04: User feedback** | Demonstrated CLIMBER color previews and BELAYER LED and vibration feedback. | Visual and haptic feedback implemented and validated. |
+| **HRS-05: Power** | Verified USB operation and measured BELAYER current with PPK2. | Earlier low-power tests reduced average current from 2.92 to 2.79 mA, approximately 4.6%. |
+| **HRS-06: Mounting** | Mounted modules on the helmet or strap and checked attachment and removal. | Removable mounting implemented to meet integration needs. |
+
+
+### 3.13.4 What parts of the project were successful, and why?
+
+We integrated throat sensing, onboard recognition, nod confirmation, BLE transmission, and LED/vibration feedback into a complete two-device workflow. After calibration, the core functions operate without a computer or Internet connection, demonstrating standalone wearable operation. Firmware updates and Memfault diagnostics also improved system maintainability.
+
+### 3.13.5 What parts did not go well, and why?
+
+Throat-command recognition was less consistent than expected. Team observations suggest approximately 80% accuracy, with performance highly dependent on calibration samples and sensor placement. Contact pressure, sensor deformation and cable movement change the signal, while some words produce similar features. BLE connections can also become unstable when obstructed.
+
+### 3.13.6 How would we change our development approach with limited time and money?
+
+We would prioritize validating throat sensing and recognition. We would compare sensors with better performance and fit, collect labeled data across users, repeated placement and different movements, and then improve word segmentation, feature extraction and matching.
+
+If template matching still proved insufficient, we would evaluate a more capable development board for a more complex speech-classification model. With limited time and money, we would first measure the benefits of sensor and algorithm improvements before committing to a hardware upgrade.
+
+
+### 3.13.7 Would we change our system design after this development cycle?
+
+We would retain the BLE communication, nod confirmation, and LED/vibration feedback, as these parts of the design generally meet our needs. The main changes would focus on throat sensing and recognition.
+
+We would conduct more wearing trials to compare how neck position, contact pressure, attachment materials and mounting methods affect the signal. The goal is a comfortable, stable mounting structure that also reduces cable-motion interference. We would compare contact sensors in terms of sensitivity, noise, frequency response and consistency after repeated placement to select a more suitable sensor.
+
+We would also spend more time optimizing acquisition and recognition, including complete-word segmentation, background-noise processing, feature extraction and matching. Testing across users, repeated placement and different movements would help reduce dependence on individual calibration quality and improve recognition consistency.
