@@ -1,6 +1,4 @@
-# ClimbLink Final Report
-
-**ESE5180 · Team T04 (Deepsick)**
+# ESE5180 ClimbLink Final Report
 
 **Team Number: T04**
 
@@ -14,6 +12,8 @@
 
 **GitHub Repository URL: [ese5180/f26-t04-climb-link](https://github.com/ese5180/f26-t04-climb-link)**
 
+**Website:**
+
 ## 1. Overview
 
 Climblink is a hands-free climbing communication system designed to improve communication reliability between climbers and belayers during outdoor roped climbing. Its primary sensing approach captures speech-related throat vibrations through a contact sensor for local recognition of a small command vocabulary.
@@ -26,7 +26,15 @@ On receipt, BELAYER lights its RGB LED in the same command color, vibrates, and 
 
 ![1797051862781](image/FINAL_REPORT/1797051862781.png)
 
-## 3. Stakeholders
+## 3. Product Appearance
+
+![1797048521438](image/FINAL_REPORT/1797048521438.jpg)![1797048531037](image/FINAL_REPORT/1797048531037.jpg)
+
+## 4. Video Demonstration
+
+[Watch the ClimbLink demo](https://youtu.be/FBgfZwNrAOk)
+
+## 5. Stakeholders
 
 ClimbLink’s primary stakeholders are climbers and belayers participating in indoor or outdoor roped climbing. They need to exchange climbing commands while keeping their hands occupied with climbing or rope handling. We interviewed 10 climbing enthusiasts aged 20–30, each with at least two years of climbing experience.
 
@@ -54,11 +62,11 @@ Both members of a climbing partnership may have limited ability to operate a com
 Affordability
 Climbing already requires investment in equipment, and communication between two partners introduces the cost of purchasing two devices. Student users may be particularly sensitive to this additional expense. They may value clear communication while questioning whether a dedicated device offers enough benefit to justify its price. In the dataset, only one of ten users would pay more than US$100 per device. This planning assumption highlights the importance of validating willingness to pay.
 
-## 4. System-Level Diagrams
+## 6. System-Level Diagrams
 
 ![1797050030364](image/FINAL_REPORT/1797050030364.png)
 
-## 5. SRS Validation
+## 7. SRS Validation
 
 The following summarizes the final software implementation and team-reported validation results against our SRS.
 
@@ -72,7 +80,7 @@ The following summarizes the final software implementation and team-reported val
 
 Historical test records retain their original firmware versions; they should not be interpreted as measurements repeated on every final firmware build.
 
-## 6. HRS Validation
+## 8. HRS Validation
 
 | Requirement                                                                                                                                                                                        | Test Method                                     | Result                                                                                                                                                                |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,21 +89,21 @@ Historical test records retain their original firmware versions; they should not
 | **HRS-03 — Feedback and controls.** Both units shall use RGB LEDs. BELAYER shall also [provide vibration and an ACK button](ble_demo/src/belayer_feedback.c "BELAYER feedback implementation"). | Run one command and press the BELAYER button.   | Both LEDs responded, BELAYER vibrated, and the button triggered a green ACK on CLIMBER.                                                                               |
 | **HRS-04 — Removable mounting.** Both units shall mount removably on the helmet or helmet strap.                                                                                            | Attach and remove both units from their mounts. | Both units could be attached and removed.                                                                                                                             |
 
-## 7. What parts of the project were successful, and why?
+## 9. What parts of the project were successful, and why?
 
 We integrated throat sensing, onboard recognition, nod confirmation, BLE transmission, and LED/vibration feedback into a complete two-device workflow. After calibration, the core functions operate without a computer or Internet connection, demonstrating standalone wearable operation. Firmware updates and Memfault diagnostics also improved system maintainability.
 
-## 8. What parts did not go well, and why?
+## 10. What parts did not go well, and why?
 
 Throat-command recognition was less consistent than expected. Team observations suggest approximately 80% accuracy, with performance highly dependent on calibration samples and sensor placement. Contact pressure, sensor deformation and cable movement change the signal, while some words produce similar features. BLE connections can also become unstable when obstructed.
 
-## 9. How would we change our development approach with limited time and money?
+## 11. How would we change our development approach with limited time and money?
 
 We would prioritize validating throat sensing and recognition. We would compare sensors with better performance and fit, collect labeled data across users, repeated placement and different movements, and then improve word segmentation, feature extraction and matching.
 
 If template matching still proved insufficient, we would evaluate a more capable development board for a more complex speech-classification model. With limited time and money, we would first measure the benefits of sensor and algorithm improvements before committing to a hardware upgrade.
 
-## 10. Would we change our system design after this development cycle?
+## 12. Would we change our system design after this development cycle?
 
 We would retain the BLE communication, nod confirmation, and LED/vibration feedback, as these parts of the design generally meet our needs. The main changes would focus on throat sensing and recognition.
 
@@ -103,10 +111,6 @@ We would conduct more wearing trials to compare how neck position, contact press
 
 We would also spend more time optimizing acquisition and recognition, including complete-word segmentation, background-noise processing, feature extraction and matching. Testing across users, repeated placement and different movements would help reduce dependence on individual calibration quality and improve recognition consistency.
 
-## 11. Final Product Hardware implementation
-
-![1797048521438](image/FINAL_REPORT/1797048521438.jpg)![1797048531037](image/FINAL_REPORT/1797048531037.jpg)
-
-## 12. AI Disclosure
+## 13. AI Disclosure
 
 We used OpenAI Codex to build a set of tools for hardware-in-the-loop (HIL) testing. The tools automate Zephyr firmware builds and USB flashing once the board is in bootloader mode. They also drive Logic 2 waveform capture and decode GPIO timing markers for IMU sampling and gesture recognition.
